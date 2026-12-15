@@ -1,4 +1,4 @@
-# AfterInk · 迟墨
+# AfterInk
 
 [简体中文](README.md) · [MIT license](LICENSE)
 

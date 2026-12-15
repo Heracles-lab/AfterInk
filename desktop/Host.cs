@@ -28,7 +28,7 @@ class Editor : Form {
         Application.Run(new Editor());
     }
     public Editor() {
-        Text = "AfterInk · 迟墨";
+        Text = "AfterInk";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(Math.Min(1300,Screen.PrimaryScreen.WorkingArea.Width),Math.Min(840,Screen.PrimaryScreen.WorkingArea.Height));
@@ -53,7 +53,7 @@ class Editor : Form {
                     BeginInvoke(new Action(()=>{
                         if (closing) return;
                         if (line==null) {
-                            MessageBox.Show(this,"纠错服务已退出，请先复制正文，再重新打开迟墨。","AfterInk · 迟墨");
+                            MessageBox.Show(this,"纠错服务已退出，请先复制正文，再重新打开 AfterInk。","AfterInk");
                             return;
                         }
                         if (!line.StartsWith("{\"id\":")) return;
@@ -69,7 +69,7 @@ class Editor : Form {
             await Initialize(main,"/index.html");
         } catch(Exception e) {
             if (!closing) {
-                MessageBox.Show(this,"启动失败，请检查 WebView2 运行时和本机数据目录。\n"+e.Message,"AfterInk · 迟墨");
+                MessageBox.Show(this,"启动失败，请检查 WebView2 运行时和本机数据目录。\n"+e.Message,"AfterInk");
                 Close();
             }
         }
@@ -131,12 +131,12 @@ class Editor : Form {
     }
     async void OpenComparison() {
         if (tools!=null) { tools.Activate(); return; }
-        tools = new Form { Text="AfterInk · 迟墨 · A/B 验证", Icon=Icon, Size=new Size(940,720), StartPosition=FormStartPosition.CenterParent, BackColor=BackColor };
+        tools = new Form { Text="AfterInk · A/B 验证", Icon=Icon, Size=new Size(940,720), StartPosition=FormStartPosition.CenterParent, BackColor=BackColor };
         tools.FormClosed += (sender,e)=>{ comparison=null; tools=null; };
         comparison = NewView(tools);
         tools.Show(this);
         try { await Initialize(comparison,"/connect.html"); }
-        catch(Exception e){ if (tools!=null) MessageBox.Show(tools,e.Message,"AfterInk · 迟墨"); }
+        catch(Exception e){ if (tools!=null) MessageBox.Show(tools,e.Message,"AfterInk"); }
     }
     protected override void OnFormClosed(FormClosedEventArgs args) {
         closing=true;

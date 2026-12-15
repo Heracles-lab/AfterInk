@@ -5,8 +5,8 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly:AssemblyTitle("AfterInk · 迟墨")]
-[assembly:AssemblyProduct("AfterInk · 迟墨")]
+[assembly:AssemblyTitle("AfterInk")]
+[assembly:AssemblyProduct("AfterInk")]
 class Boot {
     [STAThread]
     static void Main() {
@@ -32,7 +32,7 @@ class Boot {
             psi.EnvironmentVariables["JIAOZI_HOME"] = home;
             Process.Start(psi);
         } catch (Exception e) {
-            MessageBox.Show("无法启动迟墨。\n"+e.Message,"AfterInk · 迟墨",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            MessageBox.Show("无法启动 AfterInk。\n"+e.Message,"AfterInk",MessageBoxButtons.OK,MessageBoxIcon.Error);
         }
     }
 }
