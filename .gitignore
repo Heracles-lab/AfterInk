@@ -1,0 +1,41 @@
+# Dependencies and local builds
+node_modules/
+.build/
+dist/
+coverage/
+*.exe
+*.dll
+*.pdb
+*.zip
+
+# Credentials and local overrides
+.env
+.env.*
+!.env.example
+.npmrc
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+
+# Editor data, exported checks and benchmark reports
+WebView2/
+data/
+logs/
+*.sqlite*
+*.db
+*.db-*
+*.log
+*日志*.json
+afterink-log*.json
+*-run.json
+baseline-*.json
+results.json
+comparison.json
+
+# Local tooling
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>接入 DeepSeek · AfterInk · 迟墨</title><link rel="stylesheet" href="/style.css"></head>
+<body><main class="setup">
+<header><b class="brand"><i>✓</i> AfterInk · 迟墨</b><a href="/" target="_blank">打开编辑器 ↗</a></header>
+<section class="sheet">
+<small>DEEPSEEK  /  V4.1 FLASH</small>
+<h1>快速纠错与 Pi Agent 对比</h1>
+<p>两种模式都使用 DeepSeek Flash。用相同的 5 条误输入和 5 条正确句子，比较纠错、误改、耗时和 Token。</p>
+<label for="key">DeepSeek API Key</label>
+<input type="password" id="key" placeholder="sk-…" autocomplete="off" spellcheck="false">
+<p class="sub">密钥仅在本机服务内存保留，闲置约 1 小时失效。仅向 api.deepseek.com 发起模型请求。</p>
+<p><label>对比时每段允许增删 <select id="limit"><option>0</option><option>1</option><option selected>2</option><option>3</option></select> 字</label></p>
+<div class="actions"><button id="compare" class="primary">运行 A/B 对比</button><button id="run">仅测快速模式（等长）</button><button id="save">仅接入</button><button id="forget" hidden>清除密钥</button><button id="cancel" hidden>停止测试</button></div>
+<p class="sub">按 API 用量计费。对比会发起 20 至 40 次模型请求，仅测快速模式发起 10 次。只发送固定样例，不含草稿或个人词典。对比报告保存到本机 comparison.json。</p>
+<strong id="status" role="status"></strong><div id="details"></div>
+</section></main><script src="/connect.js"></script></body></html>
