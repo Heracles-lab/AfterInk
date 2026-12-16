@@ -1,5 +1,6 @@
 {
   "name": "afterink",
+  "version": "0.1.0",
   "description": "A Chinese proofreading editor that checks earlier text as you type.",
   "license": "MIT",
   "repository": "github:Heracles-lab/AfterInk",

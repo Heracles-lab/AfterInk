@@ -7,10 +7,10 @@
 <div id="notice" role="alert" hidden></div>
 <div class="workspace"><section class="paper">
 <div class="row path"><div class="actions"><label>检查模式 <select id="engine"><option value="fast">快速</option><option value="hybrid">混合 · Pi Agent</option></select></label>
-<label>每段增删 <select id="limit"><option>0</option><option>1</option><option selected>2</option><option>3</option></select> 字</label></div><span id="engineHint">初查和复查各调用一次模型</span></div>
+<label>每段增删（含标点） <select id="limit"><option>0</option><option>1</option><option selected>2</option><option>3</option></select> 字</label></div><span id="engineHint">初查和复查各调用一次模型</span></div>
 <div class="row toolbar"><div class="actions"><label class="toggle"><input id="auto" type="checkbox"><span></span>自动纠错</label>
 <label>滞后 <select id="gap"><option>30</option><option>50</option><option>100</option></select> 字</label>
-<label>复查 <select id="review" title="每隔几次自动初查，额外请求一次模型复查前文"><option value="3">每 3 段 · 90 字</option><option value="2">每 2 段 · 60 字</option><option value="0">关闭</option></select></label></div>
+<label>复查 <select id="review" title="每隔几次自动初查，额外请求一次模型复查前文"><option value="3">每 3 段 · 约 90 字</option><option value="2">每 2 段 · 约 60 字</option><option value="0">关闭</option></select></label></div>
 <div class="actions"><button id="sample">插入例句</button><button class="primary" id="check">检查并纠正</button></div></div>
 <div class="writing"><div id="mirror" aria-hidden="true"></div><textarea id="text" aria-label="正文" spellcheck="false" placeholder="从这里开始写，或插入一段例句…"></textarea></div>
 <div class="row foot"><span id="state" role="status"></span><span id="count"></span></div>
@@ -18,7 +18,7 @@
 <aside class="paper"><div class="row toolbar"><b>修改记录 <span id="total">0 处</span></b><button id="logs">检查日志</button></div>
 <div id="history"></div>
 <div class="row foot"><span id="requests">0 次检查</span><span id="timing">— ms</span></div></aside></div>
-<div class="row notes"><span>自动初查每段最多 30 字。「检查并纠正」涵盖全文及末尾。检查日志可查看工具和用量。</span><span>草稿仅在内存中，关闭前请复制保存。</span></div>
+<div class="row notes"><span>停笔 0.8 秒后按句读和词边界初查，每段约 30 字。「检查并纠正」涵盖全文及末尾。检查日志可查看工具和用量。</span><span>草稿仅在内存中，关闭前请复制保存。</span></div>
 </main>
 <dialog id="vocabulary" aria-labelledby="wordTitle">
 <div class="row"><h1 id="wordTitle">个人词典</h1><button id="closeWords">关闭</button></div>
@@ -30,8 +30,8 @@
 <dialog id="journal" aria-labelledby="journalTitle">
 <div class="row"><h1 id="journalTitle">检查日志</h1><button id="dismiss" type="button">关闭</button></div>
 <p class="sub">当前页面最近 50 次检查。仅保存在内存中，刷新后清空。导出的文件包含原文及上下文，请妥善保管。</p>
-<div class="row"><label><input type="checkbox" id="onlyBlocked"> 只看拦截</label><div class="actions"><button id="exportLog">导出 JSON</button><button id="clearLog">清空</button></div></div>
-<p class="sub" id="logCount"></p><div id="logRows"></div>
+<div class="row"><label><input type="checkbox" id="onlyBlocked"> 只看拦截</label><label id="approvalFilter" hidden><input type="checkbox" id="pendingOnly"> 只看待审批</label><div class="actions"><button id="exportLog">导出 JSON</button><button id="clearLog">清空</button></div></div>
+<p class="sub" id="logCount"></p><span id="reviewStatus" role="status"></span><div id="logRows"></div>
 <div class="row"><button id="previousLogs">上一页</button><button id="nextLogs">下一页</button></div>
 </dialog>
 <dialog id="access" aria-labelledby="accessTitle">

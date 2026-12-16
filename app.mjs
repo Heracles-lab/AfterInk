@@ -1,4 +1,4 @@
-import {windowFor,reviewFor,relocate,replace,withPreference,parseDictionary,agentData,remap,conflicts} from './engine.mjs';
+import {approvedEdit,safeRight,windowFor,reviewFor,relocate,replace,withPreference,parseDictionary,agentData,remap,conflicts} from './engine.mjs';
 const $=id=>document.getElementById(id);
 const text=$('text'),auto=$('auto'),button=$('check');
 const records=[];
@@ -145,7 +145,9 @@ function locate(r){
   align();
 }
 let offset=0,revision=0;
-const pageSize=50,unsaved=[];
+const pageSize=50,unsaved=[],anchors=new Map();
+let deciding=false;
+$('approvalFilter').hidden=!globalThis.desktopPost;
 async function storeLog(op,options={}){
   if(globalThis.desktopPost)return desktopPost('history',{op,...options});
   // The legacy web preview keeps its original 50-entry in-memory buffer.
@@ -157,41 +159,43 @@ function logError(){
   $('logError').textContent='检查日志读写失败。未保存的记录仅留在当前窗口，请及时导出并检查磁盘空间。';
   $('logCount').textContent=$('logError').textContent;
 }
-async function readLogs(blocked,offset,limit){
+async function readLogs(blocked,offset,limit,pendingOnly=false){
   const local=blocked?unsaved.filter(row=>row.status==='已拦截'):unsaved;
   const recent=limit<0?local:local.slice(offset,offset+limit);
-  const saved=await storeLog('list',{blocked,offset:Math.max(0,offset-local.length),limit:limit<0?-1:limit-recent.length});
-  return {total:saved.total+unsaved.length,blocked:saved.blocked+unsaved.filter(row=>row.status==='已拦截').length,rows:recent.concat(saved.rows)};
+  const saved=await storeLog('list',{blocked,pendingOnly,offset:Math.max(0,offset-local.length),limit:limit<0?-1:limit-recent.length});
+  return {pending:(saved.pending??0)+unsaved.filter(row=>row.status==='已拦截').length,total:saved.total+unsaved.length,blocked:saved.blocked+unsaved.filter(row=>row.status==='已拦截').length,rows:recent.concat(saved.rows)};
 }
 async function logResult(job,status,details={}){
-  const row={time:new Date().toLocaleString('zh-CN',{hour12:false}),status,
+  const row={uid:crypto.randomUUID(),time:new Date().toLocaleString('zh-CN',{hour12:false}),status,
     position:job.position,input:job.input,mode:job.mode,engine:job.engine,limit:job.limit,...job.usage,...details};
-  try{await storeLog('add',{row})}catch{unsaved.unshift(row);logError()}
+  if(globalThis.desktopPost&&row.editable)anchors.set(row.uid,{at:job.until-job.input.target.length,to:job.input.target});
+  try{await storeLog('add',{row})}catch{anchors.delete(row.uid);unsaved.unshift(row);logError()}
   refreshLogs();
 }
 async function refreshLogs(){
-  const version=++revision,filter=$('onlyBlocked').checked;
+  const version=++revision,onlyPending=$('pendingOnly').checked,filter=onlyPending||$('onlyBlocked').checked;
   let result;
-  try{result=await readLogs(filter,offset,journal.open?pageSize:0)}
+  try{result=await readLogs(filter,offset,journal.open?pageSize:0,onlyPending)}
   catch{
     logError();
     result={rows:unsaved.filter(row=>!filter||row.status==='已拦截').slice(offset,offset+pageSize),
       total:unsaved.length,blocked:unsaved.filter(row=>row.status==='已拦截').length};
   }
   if(version!==revision)return;
-  const {total,blocked:count,rows}=result;
-  $('logs').textContent=count?'检查日志 · 拦截 '+count:'检查日志';
-  $('logs').classList.toggle('alert',count>0);
+  const {total,blocked:count,rows,pending:todo=0}=result;
+  $('logs').textContent=todo&&globalThis.desktopPost?'检查日志 · 待审批 '+todo:count?'检查日志 · 拦截 '+count:'检查日志';
+  $('logs').classList.toggle('alert',todo>0);
   if(!journal.open){
     $('logCount').textContent='共 '+total+' 条 · 拦截 '+count+' 条';
     return;
   }
   logs.splice(0,logs.length,...rows);
-  const size=filter?count:total;
+  const size=onlyPending?todo:filter?count:total;
+  if(size<=offset&&offset){offset=Math.max(0,offset-pageSize);return refreshLogs()}
   $('previousLogs').disabled=!offset;
   $('nextLogs').disabled=offset+pageSize>=size;
   $('logCount').textContent=($('logError').hidden?'':$('logError').textContent+' ')+
-    (size?'第 '+(offset+1)+'–'+(offset+rows.length)+' 条 · ':'')+'共 '+total+' 条 · 拦截 '+count+' 条';
+    (size?'第 '+(offset+1)+'–'+(offset+rows.length)+' 条 · ':'')+'共 '+total+' 条 · 拦截 '+count+' 条'+(globalThis.desktopPost?' · 待审批 '+todo+' 条':'');
   $('exportLog').disabled=$('clearLog').disabled=!total;
   showLogs();
 }
@@ -204,6 +208,62 @@ function diffLine(value,other,cls){
   while(j<Math.min(a.length,b.length)-i&&a.at(-1-j)===b.at(-1-j))j++;
   line.append(a.slice(0,i).join(''),node('mark','',a.slice(i,a.length-j).join('')||'∅'),a.slice(a.length-j).join(''));
   return line;
+}
+function availableEdit(row){
+  const edit=approvedEdit(saved,anchors.get(row.uid),row);
+  return edit&&!records.some(r=>conflicts(edit,r))?edit:null;
+}
+function reviewControls(row,item){
+  if(row.review){
+    const labels={applied:'已通过并应用',accepted:'已认可 · 仅记录',rejected:'已拒绝'};
+    const {decision,time,note,undone}=row.review;
+    item.append(node('p','review-result',labels[decision]+(undone?' · 已撤销':'')+' · '+
+      new Date(time).toLocaleString('zh-CN')+(note?'\n备注 · '+note:'')));
+    return;
+  }
+  const panel=node('div','review-actions','');
+  const edit=availableEdit(row);
+  const accept=node('button','primary approve',edit?'通过并应用':'认可建议');
+  const reject=node('button','reject','拒绝');
+  const note=node('input','review-note','');
+  note.maxLength=300;note.placeholder='审批备注（选填）';
+  note.setAttribute('aria-label','审批备注');
+  const canRate=row.proposal&&row.proposal!==row.input.target&&row.editable!==false;
+  if(!edit)panel.append(node('span','meta',canRate?'历史记录或原文已变化，仅记录判断，不修改正文。':'没有可用的文字建议，可拒绝并备注原因。'));
+  panel.append(note);
+  if(canRate)panel.append(accept);
+  panel.append(reject);
+  accept.onclick=()=>decide(row,edit?'applied':'accepted',note.value);
+  reject.onclick=()=>decide(row,'rejected',note.value);
+  item.append(panel);
+}
+async function decide(row,decision,note){
+  if(deciding)return;
+  const edit=decision==='applied'?availableEdit(row):null;
+  if(decision==='applied'&&(!edit||text.value!==saved||composing)){
+    $('reviewStatus').textContent='原文已变化，未写入。请重新检查。';return;
+  }
+  deciding=true;
+  $('reviewStatus').textContent='正在保存审批…';
+  $('dismiss').disabled=$('clearLog').disabled=true;
+  try{
+    await storeLog('review',{row,decision,note});
+    if(edit){
+      stop();deferred=null;initialCount=0;
+      edit.source='人工审批';
+      apply([edit]);
+      remember([edit],row.ms??0,row);
+      render();
+      say('已应用审批建议，可在修改记录中撤销');
+    }
+    anchors.delete(row.uid);
+    $('reviewStatus').textContent=edit?'已通过并写入，可撤销。':decision==='accepted'?'已记录认可，正文未改。':'已拒绝，原文保留。';
+    await refreshLogs();
+  }catch{
+    $('reviewStatus').textContent='审批未完成，请重新打开日志核对记录。';
+  }finally{
+    deciding=false;$('dismiss').disabled=$('clearLog').disabled=false;
+  }
 }
 function showLogs(){
   const out=$('logRows');
@@ -228,13 +288,17 @@ function showLogs(){
     if(row.applied!=null && row.applied!==candidate)item.append(node('span','meta','实际写入'),diffLine(row.applied,target,'after'));
     if(row.personal)item.append(node('span','meta','已使用个人规则 · 回复尝试 → 恢复尝试'));
     if(left||right)item.append(node('span','meta','只读上下文 · 前 '+Array.from(left).length+' 字 / 后 '+Array.from(right).length+' 字'),node('p','',left+'〔检查片段〕'+right));
+    if(blocked&&globalThis.desktopPost&&row.id)reviewControls(row,item);
     out.append(item);
   }
-  if(!out.childElementCount)out.append(node('p','',$('onlyBlocked').checked?'没有拦截记录':'还没有检查日志'));
+  if(!out.childElementCount)out.append(node('p','',$('pendingOnly').checked?'没有待审批的建议':$('onlyBlocked').checked?'没有拦截记录':'还没有检查日志'));
 }
 refreshLogs();
-$('logs').onclick=()=>{offset=0;journal.showModal();refreshLogs()};
-$('onlyBlocked').onchange=()=>{offset=0;refreshLogs()};
+$('logs').onclick=()=>{offset=0;$('reviewStatus').textContent='';journal.showModal();refreshLogs()};
+journal.oncancel=e=>{if(deciding)e.preventDefault()};
+journal.onclose=()=>{if(!pending&&manualEnd!=null)run();else schedule()};
+$('onlyBlocked').onchange=()=>{offset=0;$('pendingOnly').checked=false;refreshLogs()};
+$('pendingOnly').onchange=()=>{offset=0;$('onlyBlocked').checked=false;refreshLogs()};
 $('previousLogs').onclick=()=>{offset=Math.max(0,offset-pageSize);refreshLogs()};
 $('nextLogs').onclick=()=>{offset+=pageSize;refreshLogs()};
 $('dismiss').onclick=()=>journal.close();
@@ -242,7 +306,7 @@ $('clearLog').onclick=async()=>{
   if(!confirm('确定清空本机全部检查日志吗？清空后无法恢复。'))return;
   try{
     await storeLog('clear');
-    unsaved.length=0;offset=0;$('logError').hidden=true;
+    anchors.clear();$('reviewStatus').textContent='';unsaved.length=0;offset=0;$('logError').hidden=true;
     await refreshLogs();
   }catch{logError()}
 };
@@ -292,18 +356,52 @@ function apply(changes,excluded=null){
   for(const r of records)if(!r.stale&&r!==excluded)r.at=remap(r.at,changes);
   cursor=remap(cursor,changes);
   if(manualEnd!==null)manualEnd=remap(manualEnd,changes);
+  for(const [uid,a] of anchors){
+    if(changes.some(c=>conflicts(c,a)))anchors.delete(uid);
+    else a.at=remap(a.at,changes);
+  }
   saved=next;
+}
+function remember(changes,ms,approval){
+  let shift=0;
+  for(const c of changes){
+    const at=c.at+shift;
+    records.unshift({...c,at,approval,context:saved.slice(Math.max(0,at-8),at+c.to.length+8),
+      ms,time:new Date().toLocaleTimeString('zh-CN',{hour12:false})});
+    shift+=c.to.length-c.from.length;
+  }
 }
 function undo(r){
   if(composing||r.stale||r.undone||!saved.startsWith(r.to,r.at))return;
   stop();deferred=null;
   apply([{at:r.at,from:r.to,to:r.from}],r);r.undone=true;
   say('已撤销，本次不会重复修改此处');render();schedule();
+  if(r.approval)storeLog('undo',{row:r.approval}).then(refreshLogs).catch(()=>say('已撤销，审批记录未同步',true));
+}
+const idleMs=800;
+let lastInput=-Infinity;
+function typing(){
+  lastInput=performance.now();
+  clearTimeout(timer);timer=null;
+}
+async function waitForPause(job){
+  while(pending===job){
+    if(journal.open)await new Promise(resolve=>journal.addEventListener('close',resolve,{once:true}));
+    else if(composing)await new Promise(resolve=>text.addEventListener('compositionend',resolve,{once:true}));
+    else{
+      const delay=idleMs-(performance.now()-lastInput);
+      if(delay<=0||job.mode==='手动'&&job.sent>=lastInput)return;
+      await new Promise(resolve=>setTimeout(resolve,delay));
+    }
+  }
 }
 function changed(){
+  typing();
   const value=text.value;
-  if(value===saved){hint=null;return}
+  if(value===saved){hint=null;schedule();return}
   const at=relocate(records,saved,value,hint);
+  relocate(anchors.values(),saved,value,hint);
+  for(const [uid,a] of anchors)if(a.stale)anchors.delete(uid);
   if(deferred&&at<deferred.snapshotEnd)deferred=null;
   hint=null;
   if((pending && at<pending.end) || (manualEnd!=null && at<manualEnd)){
@@ -318,8 +416,9 @@ function changed(){
   saved=value;render();schedule();
 }
 function schedule(){
-  if(pending||!auto.checked||!ready||timer!=null)return;
-  timer=setTimeout(()=>{timer=null;run()},450);
+  if(pending||!auto.checked||!ready||composing||journal.open)return;
+  clearTimeout(timer);
+  timer=setTimeout(()=>{timer=null;run()},Math.max(160,idleMs-(performance.now()-lastInput)));
 }
 function completePass(job){
   pending=null;
@@ -333,9 +432,9 @@ function completePass(job){
   else schedule();
 }
 async function run(){
-  if(!ready||pending)return;
-  if(composing){schedule();return}
+  if(!ready||pending||journal.open||composing)return;
   const manual=manualEnd!=null;
+  if(!manual&&performance.now()-lastInput<idleMs){schedule();return}
   if(!manual&&!auto.checked)return;
   const gap=manual?0:Number($('gap').value);
   const every=Number($('review').value);
@@ -344,10 +443,11 @@ async function run(){
   const review=!retry&&!manual&&every>0&&initialCount>=every;
   const mode=manual?'手动':retry?'补查':review?'复查':'初查';
   const useAgent=$('engine').value==='hybrid'&&mode!=='初查';
-  const input=retry?{...deferred.input,right:Array.from(saved.slice(deferred.until)).slice(0,120).join('')}:
-    review?reviewFor(saved,cursor,text.selectionStart,gap,every):
-    windowFor(saved,cursor,text.selectionStart,gap,manualEnd);
+  const input=retry?{...deferred.input,right:safeRight(saved,deferred.until,120,dictionary)}:
+    review?reviewFor(saved,cursor,text.selectionStart,gap,every,dictionary):
+    windowFor(saved,cursor,text.selectionStart,gap,manualEnd,dictionary);
   if(!input){
+    if(review){initialCount=0;schedule();return}
     if(manual){
       stop();
       const edits=records.length-manualStart;
@@ -362,7 +462,7 @@ async function run(){
   if(retry&&saved.slice(start-left.length,until)!==left+target){deferred=null;schedule();return}
   if(!/[一-鿿]/.test(target)){cursor=until;if(review)initialCount=0;setTimeout(run,0);return}
   const extra=useAgent?agentData(saved,start,input,dictionary,records):null;
-  const job={controller:new AbortController(),end:until+(extra?.after??right).length,input,until,mode,
+  const job={sent:performance.now(),controller:new AbortController(),end:until+(extra?.after??right).length,input,until,mode,
     engine:useAgent?'agent':'fast',snapshotEnd:saved.length,limit:Number($('limit').value),
     position:Array.from(saved.slice(0,start)).length+1};
   pending=job;
@@ -371,7 +471,7 @@ async function run(){
   try{
     const result=await post('check',{...input,engine:job.engine,limit:job.limit,...(extra?{extra}:{})},job.controller.signal);
     job.usage={rounds:result.rounds??1,tokens:result.tokens,trace:result.trace};
-    while(composing && pending===job)await new Promise(resolve=>text.addEventListener('compositionend',resolve,{once:true}));
+    await waitForPause(job);
     if(pending!==job)return;
     if(composing || text.value!==saved || saved.slice(start-left.length,job.end)!==left+target+(extra?.after??right) ||
        (!manual && Array.from(saved.slice(until,text.selectionStart)).length<gap)){
@@ -387,10 +487,10 @@ async function run(){
     }
     if(result.blocked){
       const proposal=typeof result.output?.text==='string'?result.output.text:JSON.stringify(result.output);
-      logResult(job,'已拦截',{proposal,reason:result.blocked,ms:result.ms,applied:target});
+      logResult(job,'已拦截',{proposal,editable:typeof result.output?.text==='string'&&!!proposal.trim()&&proposal!==target,reason:result.blocked,ms:result.ms,applied:target});
       skipped++;
       $('timing').textContent=result.ms+' ms';
-      say('已拦截模型建议，原文未改。可在「检查日志」查看详情',true);
+      say('已拦截模型建议，原文未改。可在「检查日志」审批',true);
       completePass(job);
       return;
     }
@@ -404,13 +504,7 @@ async function run(){
     }
     logResult(job,changes.length?'已修改':'未修改',{proposal,ms:result.ms,applied:saved.slice(start,job.until),
       personal:changes.some(c=>c.source==='个人规则')});
-    let shift=0;
-    for(const c of changes){
-      const at=c.at+shift;
-      records.unshift({...c,at,context:saved.slice(Math.max(0,at-8),at+c.to.length+8),
-        ms:result.ms,time:new Date().toLocaleTimeString('zh-CN',{hour12:false})});
-      shift+=c.to.length-c.from.length;
-    }
+    remember(changes,result.ms);
     $('timing').textContent=result.ms+' ms';
     const progress=mode==='初查'&&every?' · '+(initialCount+1)+'/'+every+' 段':'';
     say((useAgent?'Pi ':'')+mode+'完成 · '+changes.length+' 处修改'+progress);
@@ -434,9 +528,9 @@ async function run(){
     say(e.message+'，已停止检查并保留原文',true);
   }
 }
-text.addEventListener('beforeinput',()=>{hint=text.selectionStart});
+text.addEventListener('beforeinput',()=>{typing();hint=text.selectionStart});
 text.addEventListener('input',changed);
-text.addEventListener('compositionstart',()=>{composing=true;say('正在选字，暂停写入')});
+text.addEventListener('compositionstart',()=>{typing();composing=true;say('正在选字，暂停写入')});
 text.addEventListener('compositionend',()=>{
   composing=false;changed();say(pending?'正在检查…':'选字结束');
   if(manualEnd!=null&&!pending)run();else schedule();
@@ -459,7 +553,7 @@ $('review').onchange=()=>{
   if(['复查','补查'].includes(pending?.mode))stop();
   initialCount=0;
   const n=Number($('review').value);
-  say(n?'每 '+n+' 次初查后复查最近 '+(n*30)+' 字':'已关闭复查');
+  say(n?'每 '+n+' 次初查后复查约 '+(n*30)+' 字':'已关闭复查');
   schedule();
 };
 button.onclick=()=>{

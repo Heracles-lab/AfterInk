@@ -7,6 +7,8 @@ using System.Windows.Forms;
 
 [assembly:AssemblyTitle("AfterInk")]
 [assembly:AssemblyProduct("AfterInk")]
+[assembly:AssemblyVersion("0.1.0.0")]
+[assembly:AssemblyInformationalVersion("0.1.0")]
 class Boot {
     [STAThread]
     static void Main() {

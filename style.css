@@ -67,3 +67,10 @@ dialog h1{font-size:21px;margin:0}
 #wordList{display:block;width:100%;resize:vertical;background:var(--bg);padding:12px;border:1px solid var(--line);border-radius:8px}
 #logRows pre{white-space:pre-wrap;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 @media(max-width:900px){.path{padding:12px 12px 0;gap:6px}.workspace .paper:first-child{min-height:500px}}
+.review-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:12px 0 4px}
+.review-actions input{flex:1;min-width:160px;background:var(--bg);color:var(--fg);padding:6px 9px;font-size:14px}
+.review-actions .meta{flex-basis:100%}
+#reviewStatus,.review-result{color:var(--mint);font-size:14px}
+#logRows .review-result{color:var(--mint)}
+#journal .sub{margin:8px 0}
+#journal>div.row{flex-shrink:0}

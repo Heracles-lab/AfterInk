@@ -1,9 +1,9 @@
-import {prompt,validate,replace,lengthPolicy} from './engine.mjs';
+import {prompt,validate,replace,lengthPolicy,boundaryPolicy} from './engine.mjs';
 import {writeFile} from 'node:fs/promises';
 export const model='deepseek-flash';
 export async function predict(key, input, signal,{limit=0}={}){
   const start=Date.now();
-  const instructions=limit?prompt.replace('不增删，不调序',lengthPolicy(limit)+'不调序').replace('必须与 target 等长，',''):prompt;
+  const instructions=[prompt,boundaryPolicy,lengthPolicy(limit)].join('\n');
   let response;
   try{
     response=await fetch('https://api.deepseek.com/chat/completions',{
@@ -22,7 +22,7 @@ export async function predict(key, input, signal,{limit=0}={}){
   try{
     if(choice?.finish_reason!=='stop') throw Error('模型输出未完成');
     try{data=JSON.parse(raw)}catch{throw Error('未返回有效 JSON')}
-    return {...meta,changes:validate(input.target,data,limit)}
+    return {...meta,changes:validate(input.target,data,limit,input)}
   }catch(e){e.diagnostic={...meta,output:data===undefined?{raw:raw??''}:data};throw e}
 }
 const original='比如说我当前说的这一段话，就是没有问题的，但是没有办法保证我后续的内热是否会出问题';

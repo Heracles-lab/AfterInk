@@ -51,7 +51,7 @@ test('Pi 允许一次补字，禁止超过上限',async t=>{
   const calls=simulatedProvider(t,[['propose_edit',{text:'主要的内容'}],['propose_edit',{text:'主要的内容'}]]);
   const result=await agentPredict('test',input,signal(),{limit:1});
   assert.equal(replace(input.target,result.changes),'主要的内容');
-  assert.ok(calls[0].messages[0].content.includes('最多 1 个汉字'));
+  assert.ok(calls[0].messages[0].content.includes('最多 1 个字符，含标点'));
   await assert.rejects(agentPredict('test',input,signal(),{limit:0}),/增删/);
 });
 test('本地工具仅获得相邻 600 字与相关词条，最多 12 条非过期操作',()=>{

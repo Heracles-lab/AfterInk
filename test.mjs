@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validate,replace,relocate,windowFor,reviewFor,withPreference} from './engine.mjs';
+import {approvedEdit,validate,replace,relocate,windowFor,reviewFor,withPreference} from './engine.mjs';
 import {cases,predict} from './model.mjs';
 
 // Replay the fixed examples without requiring a local API report.
@@ -58,8 +58,8 @@ test('定位同词中的第二处，保留前面真实词',()=>{
  assert.equal(edits.length,1);
  assert.equal(replace(source,edits),text);
 });
-test('限制人称、标点、增删和改写',()=>{
- for(const [a,b] of [['他','她'],['，','。'],['我想在看','我再看'],['他的稿件','他的作品集'],['好好的','真不错'],['B','A']]){
+test('限制人称、非中文字符、增删和改写',()=>{
+ for(const [a,b] of [['他','她'],['我想在看','我再看'],['他的稿件','他的作品集'],['好好的','真不错'],['B','A']]){
   assert.throws(()=>validate(a,{text:b}));
  }
  assert.throws(()=>validate('测试',null));
@@ -98,4 +98,44 @@ test('验证固定样例的逐字改动，禁止不等长改写',()=>{
   assert.deepEqual(validate(r.target,{text:r.actual}),r.changes);
   assert.equal(replace(r.target,r.changes),r.expected);
  }
+});
+test('初查、手动、复查和只读上下文不截断连续英文、专名和词典词组',()=>{
+  for(const token of ['react','HITL','模型','屏幕','foo.bar()','test_v1.2','AfterInk','临时专用名']){
+    const dict=[{from:'临时专用名',to:'临时专用名'}];
+    for(const cap of [30,120]){
+      const text='文'.repeat(cap-1)+token+'信息'+'后'.repeat(160);
+      const input=windowFor(text,0,text.length,cap===30?30:0,text.length,dict);
+      assert.equal(input.target,'文'.repeat(cap-1),token);
+      assert.ok(input.right.startsWith(token));
+    }
+    const s='前'+token+'甲'.repeat(90-token.length+1)+'后'.repeat(50);
+    assert.equal(reviewFor(s,s.length-50,s.length,30,3,dict).target,'甲'.repeat(90-token.length+1));
+  }
+  const t='文'.repeat(30)+'甲'.repeat(39)+'AfterInk'+'后'.repeat(50);
+  assert.equal(windowFor(t,0,t.length,30).right,'甲'.repeat(39));
+});
+test('按句读选择边界，滞后范围不因延伸而缩短，长标识符不会卡住手动检查',()=>{
+  const t='句'.repeat(33)+'。'+'后'.repeat(30);
+  assert.equal(windowFor(t,0,t.length,30).target.length,34);
+  assert.ok(windowFor(t,0,t.length-1,30).target.length<=33);
+  const technical='A'.repeat(220)+'检查。';
+  const w=windowFor(technical,0,0,0,technical.length);
+  assert.equal(w.target,'A'.repeat(220));
+  assert.equal(windowFor(technical,w.target.length,0,0,technical.length).target,'检查。');
+});
+test('允许常见标点纠正，保护标识符和数字，拒绝复制已有上下文',()=>{
+  for(const [from,to,n] of [['好吗。','好吗？',0],['主要内热,','主要内容，',0],['你好朋友','你好，朋友',1],['很好，，谢谢','很好，谢谢',1]]){
+    assert.equal(replace(from,validate(from,{text:to},n)),to);
+  }
+  for(const [from,to] of [['3.14','3，14'],['api.test','api。test'],['A.B','AB'],['你，','你们'],['一直','一。']])
+    assert.throws(()=>validate(from,{text:to},2));
+  assert.throws(()=>validate('我看屏',{text:'我看屏幕'},2,{right:'幕上'}),/上下文/);
+});
+test('审批按原始位置和上下文复核，支持 emoji，旧建议不能覆盖新输入',()=>{
+  const row={editable:true,input:{left:'前',target:'😀可以',right:'。'},proposal:'😀完全可以'};
+  assert.deepEqual(approvedEdit('前😀可以。',{at:1},row),{at:3,from:'',to:'完全'});
+  assert.equal(approvedEdit('前😀可以。',null,row),null);
+  assert.equal(approvedEdit('前😀不行。',{at:1},row),null);
+  assert.equal(approvedEdit('后😀可以。',{at:1},row),null);
+  assert.equal(approvedEdit('前😀可以。',{at:1,stale:true},row),null);
 });
