@@ -9,7 +9,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-class Editor : Form {
+partial class Editor : Form {
     const string Origin = "https://app.jiaozi.example";
     readonly string home = Environment.GetEnvironmentVariable("JIAOZI_HOME") ?? Directory.GetParent(Application.StartupPath).FullName;
     readonly string root = Application.StartupPath;
@@ -18,6 +18,51 @@ class Editor : Form {
     WebView2 main, comparison;
     Form tools;
     bool closing;
+#if WRITER
+    bool dirty;
+    bool darkFrame;
+    string ThemeFile { get { return Path.Combine(home,"theme.txt"); } }
+    const int DwmDarkMode=20, DwmBorderColor=34, DwmCaptionColor=35, DwmTextColor=36;
+    const int DwmColorNone=-2, DwmColorDefault=-1;
+
+    [DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref int value,int size);
+
+    int SetFrameAttribute(int attribute,int value) {
+        return DwmSetWindowAttribute(Handle,attribute,ref value,sizeof(int));
+    }
+    void ApplyFrame() {
+        bool contrast=SystemInformation.HighContrast;
+        BackColor=darkFrame?Color.FromArgb(26,26,26):Color.White;
+        if (main!=null && !main.IsDisposed) main.DefaultBackgroundColor=BackColor;
+        int dark=darkFrame && !contrast?1:0;
+        // Older Windows builds ignore unsupported color attributes.
+        if (SetFrameAttribute(DwmDarkMode,dark)<0) SetFrameAttribute(19,dark);
+        SetFrameAttribute(DwmBorderColor,contrast?DwmColorDefault:DwmColorNone);
+        SetFrameAttribute(DwmCaptionColor,contrast?DwmColorDefault:ColorTranslator.ToWin32(BackColor));
+        SetFrameAttribute(DwmTextColor,contrast?DwmColorDefault:(darkFrame?0xE6E6E6:0x363636));
+    }
+    protected override void OnHandleCreated(EventArgs e) {
+        base.OnHandleCreated(e);
+        ApplyFrame();
+    }
+    void SyncTheme(bool dark) {
+        darkFrame=dark;
+        ApplyFrame();
+        // Cache only the chrome preference so the window can paint before WebView2 loads.
+        try { File.WriteAllText(ThemeFile,dark?"dark":"light"); }
+        catch(IOException) {}
+        catch(UnauthorizedAccessException) {}
+    }
+    protected override void OnFormClosing(FormClosingEventArgs e) {
+        base.OnFormClosing(e);
+        if (writing) { e.Cancel=true; return; }
+        if (dirty && !e.Cancel && MessageBox.Show(this,
+            "稿件还有未保存的改动。关闭会丢失这些改动。\n可选择“否”返回，按 Ctrl+S 另存为 Markdown。\n\n仍要关闭吗？",
+            "AfterInk",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)
+            e.Cancel=true;
+    }
+#endif
 
     [DllImport("user32.dll")]
     static extern bool SetProcessDPIAware();
@@ -29,11 +74,22 @@ class Editor : Form {
     }
     public Editor() {
         Text = "AfterInk";
+#if !WRITER
+        Text += " · 测试版";
+#endif
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(Math.Min(1300,Screen.PrimaryScreen.WorkingArea.Width),Math.Min(840,Screen.PrimaryScreen.WorkingArea.Height));
         MinimumSize = new Size(640,480);
+#if WRITER
+        ShowIcon=false;
+        WindowState=FormWindowState.Maximized;
+        try { darkFrame=File.Exists(ThemeFile) && File.ReadAllText(ThemeFile)=="dark"; }
+        catch(IOException) {}
+        catch(UnauthorizedAccessException) {}
+#else
         BackColor = Color.FromArgb(21,25,27);
+#endif
     }
     protected override async void OnShown(EventArgs args) {
         base.OnShown(args);
@@ -97,12 +153,31 @@ class Editor : Form {
         };
         core.NewWindowRequested += (sender,e)=>{
             e.Handled = true;
+#if !WRITER
             if (e.Uri==Origin+"/connect") BeginInvoke(new Action(OpenComparison));
+#endif
             if (e.Uri==Origin+"/") BeginInvoke(new Action(ReturnToEditor));
         };
         core.WebMessageReceived += (sender,e)=>{
-            if (closing || worker.HasExited || e.Source!=Origin+path) return;
+            if (closing || e.Source!=Origin+path) return;
             string json = e.TryGetWebMessageAsString();
+            if (json==null) return;
+#if WRITER
+            if (json=="theme:dark" || json=="theme:light") {
+                SyncTheme(json=="theme:dark");
+                return;
+            }
+            if (json=="dirty" || json=="clean") {
+                dirty=json=="dirty";
+                UpdateTitle();
+                return;
+            }
+            if (json.StartsWith("files:",StringComparison.Ordinal)) {
+                BeginInvoke(new Action(()=>HandleFileRequest(core,json.Substring(6))));
+                return;
+            }
+#endif
+            if (worker.HasExited) return;
             if (json.Contains("\n") || json.Contains("\r")) return;
             byte[] bytes = Encoding.UTF8.GetBytes(json+"\n");
             try {
@@ -111,6 +186,10 @@ class Editor : Form {
                 stream.Flush();
             } catch (IOException) {}
         };
+#if WRITER
+        core.DownloadStarting += (sender,e)=>{ e.Cancel=true; };
+        core.Settings.AreBrowserAcceleratorKeysEnabled=false;
+#else
         core.DownloadStarting += async (sender,e)=>{
             if (!e.DownloadOperation.Uri.StartsWith("blob:"+Origin+"/")) { e.Cancel=true; return; }
             var wait = e.GetDeferral();
@@ -122,6 +201,7 @@ class Editor : Form {
                 }
             } finally { wait.Complete(); }
         };
+#endif
         core.Navigate(Origin+path);
     }
     void ReturnToEditor() {
@@ -140,6 +220,10 @@ class Editor : Form {
     }
     protected override void OnFormClosed(FormClosedEventArgs args) {
         closing=true;
+#if WRITER
+        if(watcher!=null)watcher.Dispose();
+        if(search!=null)search.Cancel();
+#endif
         if (worker!=null) {
             try {
                 worker.StandardInput.Close();

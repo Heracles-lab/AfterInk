@@ -12,7 +12,9 @@ AfterInk checks text inside its own editor. The interface is in Simplified Chine
 
 [Download AfterInk.exe for Windows x64](https://github.com/Heracles-lab/AfterInk/releases/latest/download/AfterInk.exe) · [Release notes and SHA-256 checksum](https://github.com/Heracles-lab/AfterInk/releases/latest)
 
-Double-click the executable to launch it. The app bundles Node.js and requires the Microsoft Edge WebView2 Runtime. Enter your DeepSeek key in **API 设置**.
+**v0.2.0 ships the writing edition.** Open the downloaded app to edit Markdown, manage files and export Word documents offline. To enable automatic proofreading, click the gear in the lower right and enter your own DeepSeek API key.
+
+For full-document checks, manual approval or check history, download [v0.1.0](https://github.com/Heracles-lab/AfterInk/releases/tag/v0.1.0) or build the lab edition from source. Both editions bundle Node.js and require the Microsoft Edge WebView2 Runtime.
 
 ## Build and run
 
@@ -28,14 +30,38 @@ npm run build:exe
 
 You can then launch `dist\AfterInk.exe` directly. It extracts the bundled Node.js runtime and editor on first launch. The desktop app needs no separate browser window or local HTTP server.
 
-## Try it
+## Writing edition
 
-1. Open **API 设置** (API settings) and enter your DeepSeek key. The model ID is `deepseek-flash`.
-2. Turn on **自动纠错** (automatic correction) and click **插入例句** (insert sample). Automatic checks start after about 0.8 seconds of inactivity. Typing or composing a character pauses automatic checks and edits. The default protected distance is 30 characters before the caret.
-3. Click an entry in **修改记录** (edits) to locate or undo the change. **检查日志** (check history) shows the original text, the proposal, the applied text and reasons for blocked edits.
-4. Click **检查并纠正** (check and correct) to process the entire draft in chunks, including the end. **Copy your draft somewhere safe before closing the window.**
+The single-column editor uses [Milkdown Crepe](https://github.com/Milkdown/milkdown) 7.25.0. Select text for formatting controls.
 
-## Review blocked suggestions
+1. Ctrl+Shift+O chooses a folder. The [VSCode Elements tree](https://vscode-elements.github.io/components/tree/) loads subfolders on demand and shows UTF-8 .md, .markdown and .mdown files. The last folder and expanded directories are remembered locally. Ctrl+Shift+L toggles the sidebar, Ctrl+P searches document names in the folder and its subfolders, and Ctrl+Shift+E reveals the current document.
+   - Right-click a row or blank area for file actions. With tree focus, Insert creates a document, Ctrl+Shift+N creates a folder, F2 renames, and Ctrl+X then Ctrl+V moves an item to another folder. Name conflicts cancel the operation.
+   - Delete requests a move to the Recycle Bin. Folder operations affect all contents, including files hidden from the tree. Check any recycling warnings from Windows.
+   - Changes to file names and folders refresh the tree automatically. Manual refresh remains available when monitoring is unavailable. External edits never replace the open text automatically.
+2. The word count and settings gear float in the lower right. Click the gear or press Ctrl+, for file actions, appearance and automatic proofreading. Enter a session-only DeepSeek key to enable checking. You can write offline with checking off.
+3. After about 0.8 seconds of inactivity, the fast checker reviews earlier text. It reserves 30 characters before the caret for context, so short drafts and the end of the document may remain unchecked. It reviews every three segments and allows up to two insertions and deletions combined per segment.
+4. Hover over a green correction or deletion marker to see the original text. Ctrl+click restores that edit. Ctrl+Z undoes the last action.
+5. Ctrl+N creates a draft, Ctrl+O opens a document, Ctrl+S saves the current file and Ctrl+Shift+S saves a copy. Highlights stay out of the file. Switching prompts for unsaved changes and starts a separate undo history.
+6. DeepSeek receives text segments with context, potentially a whole short draft. Code blocks, inline code and links are excluded. Changes across formatting boundaries are skipped. The writing edition keeps no check log and uses a separate profile for its theme.
+
+### Export to Word
+
+Click the floating export icon in the lower left or press Ctrl+Shift+W and select a .docx destination. Export includes unsaved edits and applied corrections, omits proofreading highlights and leaves the Markdown file and its save status unchanged. Right-click another Markdown document in the tree to export the version on disk without switching documents.
+
+The bundled [markdown-docx](https://github.com/vace/markdown-docx) converter runs offline without Office, Pandoc or an API key. It embeds PNG, JPEG, GIF and BMP images. Relative paths resolve within the saved document's folder and its subfolders. Remote images and paths outside that folder are skipped. Unavailable images retain a text reference and trigger a notice. Image limits are 16 MB each and 64 MB combined.
+
+## Lab edition
+
+Run  `npm run build:lab` to create `dist\lab\AfterInk.exe`. The settings, approval tools and history below apply to the lab edition only.
+
+### Try it
+
+1. Type, paste, or click **插入例句** (insert sample) in the empty editor. The moon or sun button switches between light and dark themes.
+2. Turn on **自动纠错** (automatic correction) in the status bar and enter your DeepSeek key when prompted. The model ID is `deepseek-flash`. Open **设置** (settings) to change the key, dictionary, or proofreading preferences.
+3. Checks start after about 0.8 seconds of inactivity and leave the last 30 characters before the caret alone by default. Typing or composing a character pauses automatic checks and edits. Click a highlight or **修改记录** (edits) to locate or undo changes and access **检查日志** (check history). Press Esc to close the sidebar.
+4. Click **检查并纠正** (check and correct) to process the entire draft in chunks, including the end. **Closing the window clears your draft. Use 复制全文 (copy all) and save the text in a file first.**
+
+### Review blocked suggestions
 
 Open **检查日志** and choose **只看待审批** to review pending suggestions. You can add a note before deciding.
 
@@ -43,7 +69,7 @@ Open **检查日志** and choose **只看待审批** to review pending suggestio
 - **拒绝** keeps the original. Older suggestions and those whose context changed can receive feedback only. **认可建议** records approval without editing the draft.
 - Decisions, notes, review times and subsequent undos are stored with the logs. They are available in JSON exports and the SQLite `check_feedback` view for later analysis. Feedback does not automatically train the model or change global rules.
 
-## How much text is checked?
+### How much text is checked?
 
 | Pass | Editable text | Maximum initial read-only context |
 | --- | --- | --- |
@@ -56,10 +82,10 @@ Open **检查日志** and choose **只看待审批** to review pending suggestio
 - The default limit is two insertions and deletions combined per segment. Choose 0–3, with 0 allowing only equal-length replacements. Each inserted or deleted punctuation mark counts toward the limit. Corrections do not request continuations. Local checks limit rewrites and reject stale results, but mistakes are still possible.
 - The personal dictionary accepts up to 50 protected terms or equal-length replacements such as `会议记路=会议记录`, one per line. A built-in rule also handles “回复尝试 → 恢复尝试” in specific contexts. See [engine.mjs](engine.mjs).
 
-## Data and privacy
+### Data and privacy
 
 - DeepSeek receives the target and surrounding text. A short draft may fit into one request. Pi can request up to 600 characters on each side, relevant dictionary entries and the last 12 valid edits or undos. Tool results are sent in the next model request.
-- Drafts, undo history and the API key live in memory for the session. The key expires after about an hour of inactivity. Saved dictionary entries stay on this device.
+- Drafts, undo history and the API key live in memory for the session. The key expires after about an hour of inactivity. Your theme preference and saved dictionary entries stay on this device.
 - **Check history persists unencrypted** and may contain text fragments, context, tool results and model suggestions. For compatibility with earlier builds, the database lives at `%LOCALAPPDATA%\Jiaozi\data\history.sqlite`. The API key setting is excluded. History shows 50 entries per page and can filter blocked and pending proposals. Export and clear apply to all entries. Review exports before sharing.
 
 ## Development
@@ -67,11 +93,12 @@ Open **检查日志** and choose **只看待审批** to review pending suggestio
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Exercise window selection, validation, offsets, undo and Pi calls with fixed examples |
-| `npm run test:exe` | After building, launch the EXE with an isolated profile and test corrections, reviews and persistence across restarts |
+| `npm run test:exe` | Test composition handling, corrections, highlights, undo and Markdown serialization in the writing edition |
+| `npm run test:lab` | Test approval, history and persistence in the lab edition |
 | `npm start` | Start the legacy preview at `http://127.0.0.1:18732/` with the last 50 checks in memory |
 
-Automated tests use simulated model responses and require no API key. The in-app **A/B 验证** comparison uses ten fixed examples and makes 20–40 live, potentially billable requests. This small sample is useful for regression checks only.
+Automated tests use simulated model responses and require no API key. The lab edition’s **A/B 验证** comparison uses ten fixed examples and makes 20–40 live, potentially billable requests. This small sample is useful for regression checks only.
 
 ## License
 
-AfterInk is distributed under the [MIT license](LICENSE). Bundled dependencies retain their own licenses.
+AfterInk is distributed under the [MIT license](LICENSE). Bundled dependencies retain their own licenses. After launching the writing edition, look in `%LOCALAPPDATA%\AfterInk\Writer\app-<build hash>\licenses\`. The [Milkdown Crepe copyright and MIT license](https://github.com/Milkdown/milkdown/blob/v7.25.0/LICENSE) appear in `Editor.txt`. The math font license appears in `KaTeX-fonts.txt`.

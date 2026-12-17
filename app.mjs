@@ -13,8 +13,57 @@ const sample='比如说我当前说的这一段话，就是没有问题的，但
 const say=(message,error=false)=>{
   $('state').textContent=message;
   $('state').className=error?'error':'';
-  $('notice').textContent=error?message:'';
-  $('notice').hidden=!error;
+};
+const prefs=$('preferences'),panel=$('panel'),historyToggle=$('showHistory');
+const overlayHistory=()=>getComputedStyle(panel).position==='absolute';
+function setTheme(value){
+  const dark=value==='dark';
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  $('theme').title=dark?'切换浅色模式':'切换深色模式';
+  $('theme').setAttribute('aria-label',$('theme').title);
+}
+try{setTheme(localStorage.getItem('afterink.theme'))}catch{setTheme('light')}
+$('theme').onclick=()=>{
+  setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+  try{localStorage.setItem('afterink.theme',document.documentElement.dataset.theme)}catch{}
+};
+$('showSettings').onclick=()=>prefs.showModal();
+$('closeSettings').onclick=()=>prefs.close();
+prefs.querySelector('a').onclick=()=>prefs.close();
+
+function showHistory(open){
+  panel.hidden=!open;
+  historyToggle.setAttribute('aria-expanded',String(open));
+  if(open)renderHistory();
+}
+historyToggle.onclick=()=>showHistory(panel.hidden);
+$('closeHistory').onclick=()=>{showHistory(false);text.focus({preventScroll:true})};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!panel.hidden&&!e.isComposing&&!document.querySelector('dialog[open]')){
+    showHistory(false);
+    text.focus({preventScroll:true});
+  }
+});
+text.addEventListener('pointerdown',()=>{
+  if(!panel.hidden&&overlayHistory())showHistory(false);
+});
+
+let copyTimer;
+$('copy').onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText(text.value);
+    const copy=$('copy');
+    copy.classList.add('copied');
+    copy.querySelector('span').textContent='已复制';
+    clearTimeout(copyTimer);
+    copyTimer=setTimeout(()=>{
+      copy.classList.remove('copied');
+      copy.querySelector('span').textContent='复制全文';
+    },1600);
+  }catch{
+    text.focus();text.select();
+    say('已选中全文，请按 Ctrl+C 复制',true);
+  }
 };
 async function post(path,data={},signal){
   if(globalThis.desktopPost)return desktopPost(path,data,signal);
@@ -52,12 +101,12 @@ async function connection(next=''){
   }
   if(next==='settings'||(!ready&&next)){openAccess(next);return}
   if(next){begin(next);return}
-  if(!ready)say('尚未接入，点击纠错按钮即可设置密钥');
-  else if(!pending&&(!$('state').textContent||$('state').textContent.includes('接入')))say('已就绪，可检查正文');
+  if(!ready)say('');
+  else if(!pending&&$('state').textContent.includes('接入'))say('已接入 DeepSeek');
 }
 function openAccess(next,reason){
   action=next;
-  $('reason').textContent=reason||(ready?'已接入，可更换或清除密钥。':'本地服务已启动。当前没有有效的密钥会话，接入后可继续，正文会保留。');
+  $('reason').textContent=reason||(ready?'已接入，可更换或清除密钥。':'纠错需要你的 API 密钥。也可以关闭此窗口，继续写作。');
   $('link').textContent=next==='auto'?'接入并开启自动纠错':next==='check'?'接入并检查正文':ready?'更换密钥':'仅接入';
   $('forget').hidden=!ready;
   $('problem').textContent='';
@@ -68,7 +117,7 @@ function openAccess(next,reason){
 $('close').onclick=()=>dialog.close();
 dialog.onclose=()=>{
   secret.value='';
-  if(!ready)say('尚未接入，点击纠错按钮即可设置密钥');
+  if(!ready)say('');
 };
 async function changeKey(remove){
   const controls=dialog.querySelectorAll('button');
@@ -92,8 +141,8 @@ async function changeKey(remove){
 }
 $('accessForm').onsubmit=e=>{e.preventDefault();changeKey(false)};
 $('forget').onclick=()=>changeKey(true);
-$('settings').onclick=()=>connection('settings');
-$('words').onclick=()=>$('vocabulary').showModal();
+$('settings').onclick=()=>{prefs.close();connection('settings')};
+$('words').onclick=()=>{prefs.close();$('vocabulary').showModal()};
 $('closeWords').onclick=()=>$('vocabulary').close();
 $('saveWords').onclick=()=>{
   try{
@@ -115,8 +164,9 @@ function node(tag,cls,content){
 }
 const mirror=$('mirror'),journal=$('journal'),logs=[];
 function align(){
-  mirror.style.width=text.clientWidth+'px';
-  mirror.style.height=text.clientHeight+'px';
+  // Let CSS track the writing surface, even when its padding changes but
+  // its content width stays the same. Only the scrollbar needs compensation.
+  mirror.style.right=(text.offsetWidth-text.clientWidth)+'px';
   mirror.scrollTop=text.scrollTop;
   mirror.scrollLeft=text.scrollLeft;
 }
@@ -135,6 +185,7 @@ function highlight(){
 new ResizeObserver(align).observe(text);
 text.addEventListener('scroll',align);
 function locate(r){
+  if(overlayHistory())showHistory(false);
   text.focus({preventScroll:true});
   text.setSelectionRange(r.at,r.at+(r.undone?r.from:r.to).length);
   if(!r.undone&&r.mark?.isConnected){
@@ -144,6 +195,20 @@ function locate(r){
   }else{text.blur();text.focus()}
   align();
 }
+// The mirror is behind the textarea. A simple click on a painted edit
+// reveals its record, while drags and IME interactions stay in the editor.
+text.addEventListener('click',e=>{
+  if(composing||e.detail!==1||text.selectionStart!==text.selectionEnd)return;
+  const edit=records.find(r=>!r.undone&&!r.stale&&r.mark?.isConnected&&
+    Array.from(r.mark.getClientRects()).some(box=>
+      e.clientX>=box.left-2&&e.clientX<=box.right+2&&e.clientY>=box.top&&e.clientY<=box.bottom));
+  if(!edit)return;
+  if(panel.hidden)showHistory(true);
+  const item=edit.entry;
+  item.scrollIntoView({block:'nearest'});
+  item.classList.add('focused');
+  setTimeout(()=>item.classList.remove('focused'),1400);
+});
 let offset=0,revision=0;
 const pageSize=50,unsaved=[],anchors=new Map();
 let deciding=false;
@@ -185,6 +250,7 @@ async function refreshLogs(){
   const {total,blocked:count,rows,pending:todo=0}=result;
   $('logs').textContent=todo&&globalThis.desktopPost?'检查日志 · 待审批 '+todo:count?'检查日志 · 拦截 '+count:'检查日志';
   $('logs').classList.toggle('alert',todo>0);
+  $('pendingDot').hidden=!todo||!globalThis.desktopPost;
   if(!journal.open){
     $('logCount').textContent='共 '+total+' 条 · 拦截 '+count+' 条';
     return;
@@ -325,17 +391,37 @@ $('exportLog').onclick=async()=>{
 };
 function render(){
   highlight();
-  const list=$('history');
+  $('sample').hidden=!!saved;
+  $('copy').hidden=$('draftHint').hidden=!saved;
   $('count').textContent=Array.from(saved).length+' 字';
+  const active=records.filter(r=>!r.undone&&!r.stale).length;
+  $('changeCount').hidden=!active;
+  $('changeCount').textContent=String(active);
   $('total').textContent=records.length+' 处';
   $('requests').textContent=requests+' 次检查';
+  if(!panel.hidden)renderHistory();
+}
+// Give a single-character replacement enough context to read in the
+// sidebar. The original edit range still owns highlighting and undo.
+const wordSegments=new Intl.Segmenter('zh-CN',{granularity:'word'});
+function displayChange({from,to},context,index){
+  if(!/^\p{Script=Han}$/u.test(from)||!/^\p{Script=Han}$/u.test(to))return;
+  const word=wordSegments.segment(context).containing(index);
+  if(!word?.isWordLike||word.segment.length>4||word.segment.length===to.length)return;
+  const offset=index-word.index;
+  return {from:word.segment.slice(0,offset)+from+word.segment.slice(offset+to.length),to:word.segment};
+}
+function renderHistory(){
+  const list=$('history');
   list.replaceChildren();
   if(!records.length){
     list.innerHTML='<div class="blank"><svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M30 21V9a3 3 0 0 0-3-3H10a3 3 0 0 0-3 3v26a3 3 0 0 0 3 3h14M13 14h11m-11 7h8m-8 7h4"/><path d="m24 33 5 5 10-13" stroke="var(--mint)" stroke-width="2.5"/></svg>暂无修改<p>纠正后可定位原文，逐字撤销。</p></div>';
   }
   for(const r of records){
     const item=node('div','entry',''),top=node('div','row',''),diff=node('b','','');
-    diff.append(node('del','',r.from||'新增'),'  →  ',node('strong','',r.to||'已删除'));
+    r.entry=item;
+    const {from,to}=r.display??r;
+    diff.append(node('del','',from||'新增'),'  →  ',node('strong','',to||'已删除'));
     const undoButton=node('button','',r.undone?'已撤销':r.stale?'已编辑':'撤销');
     undoButton.disabled=r.stale||r.undone;
     undoButton.onclick=()=>undo(r);
@@ -343,8 +429,8 @@ function render(){
     const row=node('div','row meta',''),loc=node('button','link',r.stale?'原位置已失效':'定位 · 第 '+(Array.from(saved.slice(0,r.at)).length+1)+' 字');
     loc.disabled=r.stale;
     loc.onclick=()=>locate(r);
-    row.append(loc,(r.source?r.source+' · ':'')+r.time+' · '+r.ms+' ms');
-    item.append(top,node('p','',r.context),row);
+    row.append(loc,(r.source?r.source+' · ':'')+r.time);
+    item.append(top,node('p','',r.context.replace(/^[，。！？；、\s]+/u,'')),row);
     list.append(item);
   }
 }
@@ -366,7 +452,8 @@ function remember(changes,ms,approval){
   let shift=0;
   for(const c of changes){
     const at=c.at+shift;
-    records.unshift({...c,at,approval,context:saved.slice(Math.max(0,at-8),at+c.to.length+8),
+    const start=Math.max(0,at-8),context=saved.slice(start,at+c.to.length+8);
+    records.unshift({...c,at,approval,context,display:displayChange(c,context,at-start),
       ms,time:new Date().toLocaleTimeString('zh-CN',{hour12:false})});
     shift+=c.to.length-c.from.length;
   }
@@ -451,7 +538,7 @@ async function run(){
     if(manual){
       stop();
       const edits=records.length-manualStart;
-      const summary=edits?'已修改 '+edits+' 处，可逐条撤销':'没有新的修改';
+      const summary=edits?'已修改 '+edits+' 处':'没有新的修改';
       say('检查完成 · '+summary+(held?'，暂缓 '+held+' 段':'')+(skipped?'，已拦截 '+skipped+' 段不符合规则的建议':''),skipped>0);
       schedule();
     }
@@ -537,10 +624,12 @@ text.addEventListener('compositionend',()=>{
 });
 text.addEventListener('click',schedule);
 text.addEventListener('keyup',schedule);
-$('sample').onclick=()=>{
+function insertSample(){
   const pos=text.selectionEnd;
   text.setRangeText((pos?'\n':'')+sample,pos,pos,'end');hint=pos;changed();text.focus();
-};
+}
+$('sample').onclick=insertSample;
+$('insertSample').onclick=()=>{prefs.close();insertSample()};
 auto.onchange=()=>{
   stop();
   if(auto.checked){auto.checked=false;connection('auto')}

@@ -7,14 +7,18 @@ using System.Windows.Forms;
 
 [assembly:AssemblyTitle("AfterInk")]
 [assembly:AssemblyProduct("AfterInk")]
-[assembly:AssemblyVersion("0.1.0.0")]
-[assembly:AssemblyInformationalVersion("0.1.0")]
+[assembly:AssemblyVersion("0.2.0.0")]
+[assembly:AssemblyInformationalVersion("0.2.0")]
 class Boot {
     [STAThread]
     static void Main() {
         try {
             string home = Environment.GetEnvironmentVariable("JIAOZI_HOME") ??
+#if WRITER
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AfterInk", "Writer");
+#else
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Jiaozi");
+#endif
             home = Path.GetFullPath(home);
             Directory.CreateDirectory(home);
             var app = Assembly.GetExecutingAssembly();

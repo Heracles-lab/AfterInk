@@ -1,6 +1,6 @@
 {
   "name": "afterink",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A Chinese proofreading editor that checks earlier text as you type.",
   "license": "MIT",
   "repository": "github:Heracles-lab/AfterInk",
@@ -12,14 +12,21 @@
   "scripts": {
     "start": "node server.mjs",
     "build:exe": "powershell.exe -NoProfile -File desktop/build.ps1",
-    "test:exe": "node desktop/smoke.mjs",
-    "test": "node --test test.mjs agent.test.mjs",
+    "build:lab": "powershell.exe -NoProfile -File desktop/build.ps1 -Lab",
+    "test:exe": "node desktop/writer-smoke.mjs",
+    "test:lab": "node desktop/smoke.mjs",
+    "test": "node --test test.mjs agent.test.mjs writer/document.test.mjs",
     "test:browser": "node browser-test.cjs"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.10.0",
     "@earendil-works/pi-ai": "1.10.0",
-    "@earendil-works/pi-schema": "1.10.0"
+    "@earendil-works/pi-schema": "1.10.0",
+    "@milkdown/crepe": "7.25.0",
+    "@milkdown/kit": "7.25.0",
+    "@vscode-elements/elements": "2.5.1",
+    "image-size": "2.4.0",
+    "markdown-docx": "1.7.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

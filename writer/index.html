@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>AfterInk</title>
+  <link rel="stylesheet" href="/app.css">
+  <link id="night" rel="stylesheet" href="/night.css" media="not all">
+  <script src="/bridge.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="pane" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M10 4v16"/></symbol>
+      <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+      <symbol id="file" viewBox="0 0 24 24"><path d="M5 19V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM14 3v6h5M9 13h6M9 17h4"/></symbol>
+
+    </defs>
+  </svg>
+  <button class="icon corner" id="toggle" aria-label="切换文件树" title="切换文件树 (Ctrl+Shift+L)" aria-controls="sidebar" aria-expanded="false"><svg><use href="#pane"/></svg></button>
+  <aside id="sidebar" aria-label="文件树" hidden>
+    <header>
+      <strong id="rootName">文件</strong>
+      <button class="icon" id="refresh" title="刷新文件树" aria-label="刷新文件树" hidden>
+        <svg viewBox="0 0 24 24"><path d="M20 11A8 8 0 1 0 18 18M20 5v6h-6"/></svg>
+      </button>
+      <button class="icon" id="choose" title="打开文件夹 (Ctrl+Shift+O)" aria-label="打开文件夹"><svg><use href="#folder"/></svg></button>
+    </header>
+    <vscode-tree id="tree" aria-label="Markdown 文档" indent="16"></vscode-tree>
+    <div id="empty"><button id="pick">打开文件夹</button><small>浏览本地 Markdown 文档</small></div>
+    <div id="fileMenu" role="menu" popover aria-label="文件操作"></div>
+  </aside>
+  <main id="paper" aria-label="写作区"></main>
+  <button id="exportWord" class="icon corner" aria-label="导出为 Word" title="导出为 Word (Ctrl+Shift+W)" aria-keyshortcuts="Control+Shift+W" aria-haspopup="dialog" disabled>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 15V3m-5 5 5-5 5 5M3 14v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/>
+    </svg>
+  </button>
+  <div id="floating">
+    <span id="count">0 字</span>
+    <button id="access" class="icon" aria-label="设置" title="设置 (Ctrl+,)" aria-haspopup="dialog" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9.5 4.2 10 2h4l.5 2.2 2.2 1.3 2.2-.7 2 3.5-1.7 1.6v2.7l1.7 1.6-2 3.5-2.2-.7-2.2 1.3-.5 2.2h-4l-.5-2.2L7.3 17l-2.2.7-2-3.5 1.7-1.6V9.9L3.1 8.3l2-3.5 2.2.7Z" transform="translate(0 .75)"/>
+        <circle cx="12" cy="12" r="3.3"/>
+      </svg>
+    </button>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <dialog id="connection" aria-labelledby="heading">
+    <header><h2 id="heading">设置</h2><button id="dismiss" class="icon" aria-label="关闭设置" title="关闭 (Esc)"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
+    <div class="actions">
+      <button id="new">新建文档<kbd>Ctrl N</kbd></button>
+      <button id="open">打开文档<kbd>Ctrl O</kbd></button>
+      <button id="save">保存<kbd>Ctrl S</kbd></button>
+      <button id="saveAs">另存为<kbd>Ctrl Shift S</kbd></button>
+    </div>
+    <section>
+      <button id="theme" class="setting" role="switch" aria-checked="false">深色主题<i></i></button>
+      <button id="showTree" class="setting" role="switch" aria-checked="false">显示文件树<i></i></button>
+    </section>
+    <form id="settings">
+      <div class="setting"><strong>自动纠错</strong><span id="state" role="status">正在打开…</span></div>
+      <p>停笔后检查前文，保留光标前 30 字。正文片段和上下文会发送至 DeepSeek，使用你的 API 额度。</p>
+      <label for="secret">DeepSeek API 密钥</label>
+      <input id="secret" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false">
+      <p id="error" role="alert"></p>
+      <div class="buttons">
+        <button id="disable" type="button" hidden>关闭纠错</button>
+        <button id="enable" class="primary" type="submit">开启纠错</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="entryDialog" aria-labelledby="entryTitle">
+    <form method="dialog">
+      <h2 id="entryTitle"></h2>
+      <p id="entryHint"></p>
+      <input id="entryName" aria-label="名称" autocomplete="off" spellcheck="false" maxlength="255">
+      <div class="buttons">
+        <button type="button" id="entryCancel">取消</button>
+        <button class="primary" value="ok" id="entryOK">确定</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="quick" aria-labelledby="quickTitle">
+    <h2 id="quickTitle">快速打开</h2>
+    <input id="query" autofocus type="search" aria-label="搜索文档名" placeholder="输入文档名…" autocomplete="off" spellcheck="false">
+    <p id="matches" role="status"></p>
+    <div id="results"></div>
+  </dialog>
+  <dialog id="unsaved" aria-labelledby="ask">
+    <form method="dialog"><h2 id="ask">保存当前文档的修改？</h2>
+      <p>直接切换会丢失未保存的改动。</p>
+      <div class="buttons">
+        <button value="discard">不保存</button>
+        <button value="cancel">取消</button>
+        <button class="primary" value="save" autofocus>保存</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

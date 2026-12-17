@@ -8,7 +8,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 
 const home=mkdtempSync(resolve('.build','测试 profile-'));
-const exe=resolve('dist','AfterInk.exe');
+const exe=resolve('dist','lab','AfterInk.exe');
 const dbFile=join(home,'data','history.sqlite');
 const key='offline-test-placeholder';
 const mock=new URL('./mock.mjs',import.meta.url).href;
@@ -47,27 +47,74 @@ async function start(){
   p.setDefaultTimeout(7000);
   p.on('pageerror',e=>console.error(e.message));
   p.on('console',m=>{if(m.type()==='error')console.error(m.text(),m.location().url)});
-  await p.waitForSelector('#connection[data-ready="false"]');
+  await p.waitForSelector('#connection[data-ready="false"]',{state:'attached'});
   assert.equal(await p.locator('#text').inputValue(),'');
+  assert.equal(await p.locator('#panel').isVisible(),false);
+  assert.equal(await p.locator('#preferences').isVisible(),false);
   return p;
 }
 try{
   console.log('Isolated desktop test',home);
   let p=await start();
   console.log('PASS EXE launched, API key absent');
+  await p.click('#theme');
+  assert.equal(await p.locator('html').getAttribute('data-theme'),'dark');
+  await p.click('#showSettings');
+  await p.click('#words');
+  await p.waitForSelector('#vocabulary[open]');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('#preferences').isVisible(),false);
   await p.fill('#text','主要内热');
+  assert.equal(await p.locator('#sample').isVisible(),false);
+  await p.evaluate(()=>Object.defineProperty(navigator.clipboard,'writeText',{value:async s=>window.copied=s}));
+  await p.click('#copy');
+  assert.equal(await p.evaluate(()=>window.copied),'主要内热');
   await p.click('#check');
   await p.fill('#secret',key);
   await p.click('#link');
   await p.waitForSelector('#mirror mark');
   assert.equal(await p.locator('#text').inputValue(),'主要内容');
+  assert.equal(await p.locator('#panel').isVisible(),false);
+  await p.waitForSelector('#changeCount');
+  // Toggling a docked panel changes horizontal padding, even if the
+  // centered text still has the same line width.
+  const view=await p.context().newCDPSession(p);
+  await view.send('Emulation.setDeviceMetricsOverride',{width:1200,height:740,deviceScaleFactor:1,mobile:false});
+  const aligned=()=>p.waitForFunction(()=>{
+    const t=document.querySelector('#text'),m=document.querySelector('#mirror');
+    return t.clientWidth===m.clientWidth&&t.clientHeight===m.clientHeight&&t.scrollTop===m.scrollTop;
+  });
+  await aligned();
+  const box=await p.locator('#mirror mark').boundingBox();
+  await p.mouse.click(box.x+box.width/2,box.y+box.height/2);
+  await p.waitForSelector('#panel .entry');
+  await aligned();
+  assert.match(await p.locator('.entry b').innerText(),/内热\s*→\s*内容/);
+  await p.click('.entry .link');
+  assert.equal(await p.locator('#text').evaluate(t=>t.value.slice(t.selectionStart,t.selectionEnd)),'容');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('#panel').isVisible(),false);
+  await aligned();
+  await view.send('Emulation.setDeviceMetricsOverride',{width:624,height:441,deviceScaleFactor:1,mobile:false});
+  await p.click('#showHistory');
+  await aligned();
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth===innerWidth&&document.documentElement.scrollHeight===innerHeight));
   await p.click('.entry button');
   assert.equal(await p.locator('#text').inputValue(),'主要内热');
+  assert.equal(await p.locator('#changeCount').isVisible(),false);
+  await p.click('#closeHistory');
+  await view.send('Emulation.clearDeviceMetricsOverride');
+  await view.detach();
+  console.log('PASS theme, dictionary dialog, copy, on-demand history, highlight click and locate');
   await p.fill('#text','需要拦截。');
   await p.click('#check');
+  await p.waitForSelector('#pendingDot');
+  await p.click('#showHistory');
   await p.waitForSelector('#logs.alert');
   assert.equal(await p.locator('#text').inputValue(),'需要拦截。');
+  await p.click('#showSettings');
   await p.selectOption('#engine','hybrid');
+  await p.click('#closeSettings');
   await p.fill('#text','主要内热');
   await p.click('#check');
   await p.waitForFunction(()=>document.querySelector('#text').value==='主要内容');
@@ -79,6 +126,7 @@ try{
   assert.equal(rows[2].trace[0].name,'propose_edit');
   assert(!JSON.stringify(rows).includes(key));
   console.log('PASS fast correction, highlight, undo, blocked suggestion, Pi and SQLite');
+  await p.click('#showSettings');
   await p.click('a[href="/connect"]');
   await delay(1100);
   const other=browser.contexts()[0].pages().find(q=>q.url().endsWith('/connect.html'));
@@ -89,6 +137,9 @@ try{
   assert.equal(await p.locator('#text').inputValue(),'主要内容');
   await close();
   p=await start();
+  assert.equal(await p.locator('html').getAttribute('data-theme'),'dark');
+  await p.click('#theme');
+  await p.click('#showHistory');
   await p.waitForSelector('#logs.alert');await p.click('#logs');
   await p.check('#onlyBlocked');
   await p.waitForFunction(()=>document.querySelectorAll('#logRows details').length===1);
@@ -126,6 +177,7 @@ try{
   assert.equal(read().length,0);
   await close();
   p=await start();
+  await p.click('#showHistory');
   await p.click('#logs');
   await p.waitForSelector('#logRows p');
   assert.equal(await p.locator('#logRows details').count(),0);
@@ -203,6 +255,7 @@ try{
   assert.deepEqual(decisions.map(r=>r.decision),['applied','rejected']);
   assert.equal(decisions[0].note,'人工确认');
   assert.ok(decisions[0].undone_at);
+  await p.click('#showHistory');
   await p.click('#logs');await p.check('#onlyBlocked');
   await p.waitForFunction(()=>document.querySelectorAll('.review-result').length===2);
   assert.match(await p.locator('#logRows').textContent(),/已撤销/);

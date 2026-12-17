@@ -1,4 +1,5 @@
-﻿$ErrorActionPreference='Stop'
+﻿param([switch]$Lab)
+$ErrorActionPreference='Stop'
 $env:PSModulePath="$PSHOME\Modules;"+$env:PSModulePath
 Set-Location -LiteralPath (Split-Path $PSScriptRoot -Parent)
 if ((node -p "process.arch + process.versions.node.split('.')[0]") -ne 'x6424') { throw '请使用 x64 Node.js 24 构建' }
@@ -6,6 +7,7 @@ $version=node -v
 $root=(Get-Location).Path
 $build=Join-Path $root '.build'
 $dist=Join-Path $root 'dist'
+if ($Lab) { $dist=Join-Path $dist 'lab' }
 $stage=Join-Path $build ('stage-'+[guid]::NewGuid().ToString('N'))
 $licenses=Join-Path $stage 'licenses'
 foreach($dir in @($build,$dist,$stage,$licenses)){ [void][IO.Directory]::CreateDirectory($dir) }
@@ -27,7 +29,7 @@ foreach($pair in @(@("node-$version-LICENSE.txt","nodejs/node/$version"),@('pi-L
   Copy-Item -LiteralPath $license -Destination $licenses
 }
 Copy-Item -LiteralPath "LICENSE" -Destination "$licenses\AfterInk.txt"
-node desktop/bundle.mjs $stage
+if ($Lab) { node desktop/bundle.mjs $stage } else { node desktop/bundle-writer.mjs $stage }
 if($LASTEXITCODE){throw 'Bundling failed'}
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -52,12 +54,16 @@ $g.Dispose()
 $bmp.Dispose()
 $csc="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $common=@('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',"/win32icon:$icon",'/r:System.Windows.Forms.dll','/r:System.Drawing.dll')
-& $csc @common "/out:$stage\Editor.exe" "/r:$stage\Microsoft.Web.WebView2.Core.dll" "/r:$stage\Microsoft.Web.WebView2.WinForms.dll" desktop\Host.cs
+if (!$Lab) { $common+='/define:WRITER' }
+& $csc @common "/out:$stage\Editor.exe" "/r:$stage\Microsoft.Web.WebView2.Core.dll" "/r:$stage\Microsoft.Web.WebView2.WinForms.dll" /r:System.Web.Extensions.dll /r:Microsoft.VisualBasic.dll desktop\Host.cs desktop\WriterFiles.cs desktop\TreeCommands.cs desktop\WordExport.cs
 if($LASTEXITCODE){throw 'Editor build failed'}
 $zip=Join-Path $build 'app.zip'
+if ($Lab) { $zip=Join-Path $build 'lab.zip' }
 if(Test-Path -LiteralPath $zip){ Remove-Item -LiteralPath $zip }
 [IO.Compression.ZipFile]::CreateFromDirectory($stage,$zip)
 $hash=(Get-FileHash -LiteralPath $zip).Hash.Substring(0,16)
 & $csc @common "/out:$dist\AfterInk.exe" '/r:System.IO.Compression.dll' '/r:System.IO.Compression.FileSystem.dll' "/resource:$zip,app-$hash" desktop\Boot.cs
 if($LASTEXITCODE){throw 'EXE build failed'}
+$digest=(Get-FileHash -LiteralPath "$dist\AfterInk.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -LiteralPath "$dist\SHA256SUMS.txt" -Value "$digest  AfterInk.exe" -Encoding Ascii
 Get-Item -LiteralPath "$dist\AfterInk.exe" | Select-Object FullName,Length

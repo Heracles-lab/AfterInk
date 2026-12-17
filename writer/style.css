@@ -1,0 +1,99 @@
+@import '@milkdown/crepe/theme/common/style.css';
+@import '@milkdown/crepe/theme/frame.css';
+:root {
+  color-scheme:light;
+  --paper:#fff; --text:#232625; --soft:#f1f4f3; --muted:#717975;
+  --accent:#187957; --tint:#d6f6e7; --rule:#e7eae8; --alert:#b04835;
+  background:var(--paper);
+}
+:root.dark {
+  color-scheme:dark;
+  --paper:#1a1a1a; --text:#e6e6e6; --soft:#2c302f; --muted:#a3aaa7;
+  --accent:#7cdbb9; --tint:#23483e; --rule:#303433; --alert:#ffa391;
+}
+/* Keep the demo's default body margin. Crepe owns the entire writing area. */
+#paper {height:calc(100vh - 16px);overflow:auto;scroll-padding-bottom:52px}
+#paper .ink-change {background-color:var(--tint);box-shadow:inset 0 -2px var(--accent);border-radius:3px}
+#paper .ink-deletion {display:inline-block;width:10px;height:10px;margin:0 -5px;vertical-align:-5px;position:relative;z-index:1;background:none;box-shadow:none}
+.ink-deletion::after {content:"";position:absolute;bottom:0;left:1px;border:4px solid transparent;border-bottom:5px solid var(--accent)}
+/* The sidebar and the floating controls are outside Crepe. */
+:root {--side:clamp(202px,19vw,284px);--rail:#f6f7f7;--hover:#e9edec;--ui:14px "Segoe UI","Microsoft YaHei UI",sans-serif}
+:root.dark {--rail:#202222;--hover:#303532}
+[hidden]{display:none!important}
+#sidebar,#floating,#notice,dialog,.corner {font:var(--ui);color:var(--text)}
+:where(#sidebar,#floating,dialog) button,.corner {font:inherit;color:inherit;cursor:pointer;border:0;background:none;display:flex;justify-content:center;align-items:center;gap:8px;border-radius:7px;padding:7px 12px}
+:where(#sidebar,#floating,dialog) button:hover,.corner:hover {background:var(--hover);color:var(--text)}
+:where(#sidebar,#floating,dialog) button:focus-visible,.corner:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+:where(#sidebar,#floating,dialog) svg,.corner svg {width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65}
+:where(#sidebar,#floating,dialog) button.icon,.corner {width:30px;height:30px;padding:0;color:var(--muted)}
+.corner {position:fixed;left:12px;z-index:8}
+#toggle {top:12px}
+#exportWord {bottom:12px}
+.corner svg,#floating svg {width:19px;height:19px}
+#floating {position:fixed;right:18px;bottom:12px;display:flex;align-items:center;gap:5px;color:var(--muted);user-select:none;z-index:6}
+#count {font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+#access[data-state=error] {color:var(--alert)}
+#sidebar {position:fixed;inset:0 auto 0 0;width:var(--side);padding-bottom:48px;background:var(--rail);user-select:none;display:flex;flex-direction:column;z-index:7}
+#sidebar:not([hidden]) ~ #paper {margin-left:var(--side)}
+#sidebar header,dialog header {display:flex;align-items:center}
+#sidebar header {height:54px;flex:none;padding:0 10px 0 50px}
+#sidebar header button {flex:none}
+#rootName {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rootName {font-size:13px;margin-right:auto}
+.dark #tree {--selected-row:#38393b;--row-hover:#2c2d2e}
+#tree {
+  --selected-row:#e4e6e9; --row-hover:#edeef0;
+  --vscode-font-family:"Segoe UI","Microsoft YaHei UI",sans-serif;
+  --vscode-font-size:13px; --vscode-foreground:var(--text); --vscode-icon-foreground:var(--muted);
+  --vscode-list-hoverBackground:var(--row-hover); --vscode-list-hoverForeground:var(--text);
+  --vscode-list-activeSelectionBackground:var(--selected-row); --vscode-list-inactiveSelectionBackground:var(--selected-row);
+  --vscode-list-activeSelectionForeground:var(--text); --vscode-list-activeSelectionIconForeground:var(--text);
+  --vscode-list-focusAndSelectionOutline:transparent; --vscode-list-focusOutline:var(--muted);
+  --vscode-tree-indentGuidesStroke:var(--rule);
+  overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable both-edges;scrollbar-color:var(--hover) transparent;padding:0 6px 12px
+}
+#tree vscode-tree-item::part(wrapper) {min-height:32px;align-items:center;border-radius:6px}
+#tree vscode-tree-item::part(label) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tree svg {display:block;width:15px;height:15px;margin-right:5px;color:var(--muted)}
+#tree [selected] > svg {color:var(--text)}
+#empty small {display:block;font-size:12px;color:var(--muted);padding:8px 12px}
+#empty {display:grid;justify-items:center;margin-top:14vh}
+#empty #pick {font-size:13px;background:var(--hover)}
+#empty #pick:hover {color:var(--accent)}
+#notice {position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--soft);font-size:13px;box-shadow:0 3px 18px #0001;padding:9px 14px;border-radius:8px;max-width:56vw;overflow-wrap:anywhere;z-index:10}
+#connection,#unsaved,#entryDialog,#quick {border:1px solid var(--rule);background:var(--paper);border-radius:16px;padding:20px 24px 22px;width:min(366px,76vw);max-height:calc(100vh - 84px);box-shadow:0 16px 75px #0002;scrollbar-width:thin}
+#fileMenu {margin:0;padding:5px;width:216px;max-height:calc(100vh - 24px);overflow:auto;background:var(--paper);color:var(--text);border:1px solid var(--rule);border-radius:10px;box-shadow:0 6px 30px #0002}
+#fileMenu button {width:100%;justify-content:space-between;font-size:13px}
+#fileMenu kbd {font:11px "Segoe UI",sans-serif;color:var(--muted)}
+#fileMenu [data-command=recycle] {color:var(--alert)}
+#entryHint {overflow-wrap:anywhere}
+#quick {width:min(480px,76vw);margin-top:12vh}
+#results {max-height:48vh;overflow:auto;scrollbar-width:thin}
+#results button {width:100%;justify-content:start;text-align:left;overflow-wrap:anywhere}
+#results button[aria-current=true] {background:var(--hover)}
+dialog::backdrop {background:#0b171642}
+dialog h2 {font-size:18px;line-height:30px;margin:0 auto 0 0;font-weight:600}
+dialog .actions {display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin:12px -8px}
+dialog .actions button {justify-content:space-between;padding:8px;font-size:13px}
+dialog kbd {font:11px "Segoe UI",sans-serif;color:var(--muted)}
+dialog section {border-block:1px solid var(--rule);padding:7px 0;margin-bottom:14px}
+dialog button.setting,dialog .setting {display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px 0}
+#connection .setting:hover {background:none}
+dialog .setting i {position:relative;width:30px;height:18px;background:var(--hover);border-radius:20px}
+dialog .setting i::after {content:"";position:absolute;top:3px;left:3px;background:var(--muted);border-radius:50%;width:12px;height:12px}
+dialog [aria-checked=true] i {background:var(--accent)}
+dialog [aria-checked=true] i::after {left:15px;background:var(--paper)}
+dialog p,#state {font-size:12px;line-height:1.7;color:var(--muted)}
+dialog p {margin:3px 0 13px}
+dialog label {font-size:12px;font-weight:600}
+dialog input {width:100%;box-sizing:border-box;margin-top:6px;padding:9px 12px;font:inherit;color:inherit;border-radius:7px;background:transparent;border:1px solid var(--rule);outline-color:var(--accent)}
+#error {margin:6px 0;color:var(--alert)}
+#error:empty {display:none}
+.buttons {display:flex;gap:5px;justify-content:flex-end;margin-top:14px}
+#disable,#unsaved button[value=discard] {margin-right:auto}
+dialog button.primary {color:var(--paper);background:var(--accent);padding:8px 17px}
+dialog button.primary:hover {background:var(--accent);color:var(--paper);filter:brightness(1.08)}
+@media(max-width:700px){
+  #sidebar:not([hidden]) ~ #paper {margin-left:0}
+  #sidebar {box-shadow:4px 0 30px #0001}
+}

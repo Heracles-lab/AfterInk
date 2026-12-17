@@ -1,4 +1,5 @@
 const $=x=>document.getElementById(x);
+try{if(localStorage.getItem('afterink.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
 let controller;
 async function post(path,data={},signal){
   if(globalThis.desktopPost)return desktopPost(path,data,signal);

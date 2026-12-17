@@ -1,48 +1,110 @@
-<!doctype html><html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AfterInk · 中文纠错验证</title><link rel="stylesheet" href="/style.css"></head>
-<body><main>
-<header><b class="brand"><i>✓</i> AfterInk</b>
-<div class="actions"><span id="connection">正在连接</span><button id="words">个人词典</button><button id="settings">API 设置</button><a href="/connect" target="_blank" rel="noopener">A/B 验证 ↗</a></div></header>
-<div id="logError" class="blocked" role="alert" hidden></div>
-<div id="notice" role="alert" hidden></div>
-<div class="workspace"><section class="paper">
-<div class="row path"><div class="actions"><label>检查模式 <select id="engine"><option value="fast">快速</option><option value="hybrid">混合 · Pi Agent</option></select></label>
-<label>每段增删（含标点） <select id="limit"><option>0</option><option>1</option><option selected>2</option><option>3</option></select> 字</label></div><span id="engineHint">初查和复查各调用一次模型</span></div>
-<div class="row toolbar"><div class="actions"><label class="toggle"><input id="auto" type="checkbox"><span></span>自动纠错</label>
-<label>滞后 <select id="gap"><option>30</option><option>50</option><option>100</option></select> 字</label>
-<label>复查 <select id="review" title="每隔几次自动初查，额外请求一次模型复查前文"><option value="3">每 3 段 · 约 90 字</option><option value="2">每 2 段 · 约 60 字</option><option value="0">关闭</option></select></label></div>
-<div class="actions"><button id="sample">插入例句</button><button class="primary" id="check">检查并纠正</button></div></div>
-<div class="writing"><div id="mirror" aria-hidden="true"></div><textarea id="text" aria-label="正文" spellcheck="false" placeholder="从这里开始写，或插入一段例句…"></textarea></div>
-<div class="row foot"><span id="state" role="status"></span><span id="count"></span></div>
-</section>
-<aside class="paper"><div class="row toolbar"><b>修改记录 <span id="total">0 处</span></b><button id="logs">检查日志</button></div>
-<div id="history"></div>
-<div class="row foot"><span id="requests">0 次检查</span><span id="timing">— ms</span></div></aside></div>
-<div class="row notes"><span>停笔 0.8 秒后按句读和词边界初查，每段约 30 字。「检查并纠正」涵盖全文及末尾。检查日志可查看工具和用量。</span><span>草稿仅在内存中，关闭前请复制保存。</span></div>
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AfterInk</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="editor">
+  <header class="topbar">
+    <b class="brand"><svg class="quill" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 23C7 13 15 5 25 3c-3 2-4 5-4 7l5-3c-3 9-10 15-17 16l10-12C12 16 8 21 5 27z"/><path d="M8 27c7-3 15-3 21-2l-2 1c-7 0-12 1-17 3z" opacity=".72"/></svg>AfterInk</b>
+    <div class="actions">
+      <button id="showHistory" aria-expanded="false" aria-controls="panel" title="修改记录与检查日志">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16M7 9h3M7 13h2"/></svg>
+        修改记录<span id="changeCount" hidden></span><span id="pendingDot" hidden>待审批</span>
+      </button>
+      <button class="icon" id="theme" aria-label="切换深色模式" title="切换深色模式">
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14a9 9 0 0 1-10.8-10.8A9.1 9.1 0 1 0 20.7 14Z"/></svg>
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m10 8h-2M12 22v-2M2 12h2m1-7 1.5 1.5M19 5l-1.5 1.5M19 19l-1.5-1.5M5 19l1.5-1.5"/></svg>
+      </button>
+      <button class="icon" id="showSettings" aria-haspopup="dialog" aria-label="设置" title="设置">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4m4 0h8M4 17h8m4 0h4"/><circle cx="10" cy="7" r="2.4"/><circle cx="14" cy="17" r="2.4"/></svg>
+      </button>
+      <button id="check" class="primary">检查并纠正</button>
+    </div>
+  </header>
+  <div id="logError" role="alert" hidden></div>
+  <div class="workspace">
+    <section class="writing" aria-label="写作区">
+      <div id="mirror" aria-hidden="true"></div>
+      <textarea id="text" aria-label="正文" spellcheck="false" placeholder="从这里开始写，或粘贴一段文字…" autofocus></textarea>
+      <button id="sample">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H5V3zM14 3v5h5M9 12h6M9 16h4"/></svg><span>插入例句</span>
+      </button>
+    </section>
+    <aside id="panel" aria-labelledby="historyTitle" hidden>
+      <div class="row panel-title">
+        <h2 id="historyTitle">修改记录 <span id="total">0 处</span></h2>
+        <button id="closeHistory" class="icon" aria-label="收起修改记录" title="收起修改记录 (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+      </div>
+      <div id="history"></div>
+      <div class="panel-foot">
+        <button id="logs" aria-haspopup="dialog">检查日志</button>
+        <div class="row meta"><span id="requests">0 次检查</span><span id="timing">— ms</span></div>
+      </div>
+    </aside>
+  </div>
+  <footer class="statusbar">
+    <span id="count">0 字</span>
+    <button id="copy" aria-label="复制全文" title="草稿只在当前窗口中，关闭前请复制全文并保存到文件" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></svg>
+      <svg class="done" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5 11-11"/></svg>
+      <span role="status">复制全文</span>
+    </button>
+    <span id="draftHint" hidden>关闭后草稿清空</span>
+    <span id="state" role="status"></span>
+    <label class="toggle" title="停笔约 0.8 秒后检查前文，默认保护光标前 30 字">
+      <input id="auto" type="checkbox" role="switch"><span></span>自动纠错
+    </label>
+  </footer>
 </main>
+
+<dialog id="preferences" aria-labelledby="preferencesTitle">
+  <div class="row dialog-title"><h1 id="preferencesTitle">设置</h1><button type="button" class="icon" id="closeSettings" aria-label="关闭设置" title="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <div class="pref-links">
+    <button id="settings" aria-haspopup="dialog">API 设置 <span id="connection">正在连接</span></button>
+    <button id="words" aria-haspopup="dialog">个人词典</button>
+  </div>
+  <div class="prefs">
+    <label>检查模式 <select id="engine"><option value="fast">快速</option><option value="hybrid">混合 · Pi Agent</option></select></label>
+    <p id="engineHint" class="sub">初查和复查各调用一次模型</p>
+    <label>每段最多增删（含标点）<select id="limit"><option value="0">0 字</option><option value="1">1 字</option><option value="2" selected>2 字</option><option value="3">3 字</option></select></label>
+    <label>光标前保留 <select id="gap"><option value="30">30 字</option><option value="50">50 字</option><option value="100">100 字</option></select></label>
+    <label>自动复查 <select id="review"><option value="3">每 3 段 · 约 90 字</option><option value="2">每 2 段 · 约 60 字</option><option value="0">关闭</option></select></label>
+  </div>
+  <div class="row pref-footer">
+    <button id="insertSample">插入例句</button>
+    <a href="/connect" target="_blank" rel="noopener">A/B 验证 ↗</a>
+  </div>
+</dialog>
 <dialog id="vocabulary" aria-labelledby="wordTitle">
-<div class="row"><h1 id="wordTitle">个人词典</h1><button id="closeWords">关闭</button></div>
-<p class="sub">每行一条。单独写词语可保护原文，例如「内热」。输入「会议记路=会议记录」可指定等长中文替换。最多 50 条。</p>
-<textarea id="wordList" rows="7" aria-label="词条" spellcheck="false" placeholder="内热&#10;会议记路=会议记录"></textarea>
-<p class="sub">仅手动保存的词条保留在本机。混合模式下 Pi 可以按需查询相关词条及本页最近 12 条修改或撤销。清空后保存即可删除词典。</p>
-<p class="blocked" role="alert" id="wordProblem"></p><button id="saveWords" class="primary">保存词典</button>
+  <div class="row dialog-title"><h1 id="wordTitle">个人词典</h1><button type="button" class="icon" id="closeWords" aria-label="关闭个人词典" title="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <p class="sub">每行一条。单独写词语可保护原文，例如「内热」。输入「会议记路=会议记录」可指定等长中文替换。最多 50 条。</p>
+  <textarea id="wordList" rows="7" aria-label="词条" spellcheck="false" placeholder="内热&#10;会议记路=会议记录"></textarea>
+  <p class="sub">手动保存的词条保留在本机。混合模式下 Pi 可以按需查询相关词条及本页最近 12 条修改或撤销。清空后保存即可删除词典。</p>
+  <p class="blocked" role="alert" id="wordProblem"></p><button id="saveWords" class="primary">保存词典</button>
 </dialog>
 <dialog id="journal" aria-labelledby="journalTitle">
-<div class="row"><h1 id="journalTitle">检查日志</h1><button id="dismiss" type="button">关闭</button></div>
-<p class="sub">当前页面最近 50 次检查。仅保存在内存中，刷新后清空。导出的文件包含原文及上下文，请妥善保管。</p>
-<div class="row"><label><input type="checkbox" id="onlyBlocked"> 只看拦截</label><label id="approvalFilter" hidden><input type="checkbox" id="pendingOnly"> 只看待审批</label><div class="actions"><button id="exportLog">导出 JSON</button><button id="clearLog">清空</button></div></div>
-<p class="sub" id="logCount"></p><span id="reviewStatus" role="status"></span><div id="logRows"></div>
-<div class="row"><button id="previousLogs">上一页</button><button id="nextLogs">下一页</button></div>
+  <div class="row dialog-title"><h1 id="journalTitle">检查日志</h1><button type="button" class="icon" id="dismiss" aria-label="关闭检查日志" title="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <p class="sub">当前页面最近 50 次检查。仅保存在内存中，刷新后清空。导出的文件包含原文及上下文，请妥善保管。</p>
+  <div class="row filters">
+    <label><input type="checkbox" id="onlyBlocked"> 只看拦截</label>
+    <label id="approvalFilter" hidden><input type="checkbox" id="pendingOnly"> 只看待审批</label>
+    <div class="actions"><button id="exportLog">导出 JSON</button><button id="clearLog">清空</button></div>
+  </div>
+  <p class="sub" id="logCount"></p><span id="reviewStatus" role="status"></span><div id="logRows"></div>
+  <div class="row"><button id="previousLogs">上一页</button><button id="nextLogs">下一页</button></div>
 </dialog>
 <dialog id="access" aria-labelledby="accessTitle">
-<form id="accessForm">
-<div class="row"><h1 id="accessTitle">连接 DeepSeek</h1><button id="close" type="button" aria-label="关闭">关闭</button></div>
-<p id="reason"></p>
-<label for="secret">DeepSeek API Key</label>
-<input id="secret" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false" required autofocus>
-<p class="sub">密钥仅保留在本机服务内存中，闲置约一小时后失效。检查时将文本片段发给 DeepSeek，按 API 用量计费。</p>
-<div id="problem" role="alert"></div>
-<div class="actions"><button class="primary" id="link" type="submit">接入</button><button id="forget" type="button" hidden>清除密钥</button></div>
-</form>
+  <form id="accessForm">
+    <div class="row dialog-title"><h1 id="accessTitle">连接 DeepSeek</h1><button type="button" class="icon" id="close" aria-label="关闭API 设置" title="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+    <p id="reason"></p>
+    <label for="secret">DeepSeek API Key</label>
+    <input id="secret" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false" required autofocus>
+    <p class="sub">密钥仅保留在本机服务内存中，闲置约一小时后失效。检查时会将文本片段和上下文发送给 DeepSeek，按 API 用量计费。检查日志可查看工具和用量。</p>
+    <div id="problem" role="alert"></div>
+    <div class="actions"><button class="primary" id="link" type="submit">接入</button><button id="forget" type="button" hidden>清除密钥</button></div>
+  </form>
 </dialog>
-<script type="module" src="/app.mjs"></script></body></html>
+<script type="module" src="/app.mjs"></script>
+</body></html>

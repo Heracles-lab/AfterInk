@@ -12,7 +12,7 @@ for(const file of ['index.html','connect.html']){
     .replace('/app.mjs','/app.js')
     .replace('<script','<script src="/bridge.js"></script><script')
     .replace('<head>',"<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'\">")
-    .replace('检查日志可查看工具和用量。','检查片段和上下文会写入本机 SQLite 日志。')
+    .replace('检查日志可查看工具和用量。','本机检查日志会长期明文保存检查片段和上下文。')
     .replace(/当前页面最近 50 次检查。[^<]*/,'本机 SQLite 长期保存检查片段、上下文和模型建议。导出与清空均针对全部记录。')
     .replace('本机 comparison.json','%LOCALAPPDATA%\\Jiaozi\\data\\comparison.json');
   await writeFile(join(web,file),html);

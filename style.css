@@ -1,76 +1,366 @@
-:root{color-scheme:dark;--bg:#141718;--surface:#1c2021;--raised:#242a2b;--fg:#f0f1ed;--muted:#a6b0b0;--line:#343b3b;--mint:#92e2bc;--ink:#122b22;--error:#ffa091;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg)}
-*{box-sizing:border-box}body,h1,p{margin:0}a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}main{width:min(1250px,94%);margin:auto}.setup{max-width:680px;padding:2.5vh 0 5vh}header,.actions,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding:24px 0}.brand{font-size:21px;letter-spacing:2px;display:flex;gap:12px;align-items:center}i{display:inline-grid;place-items:center;width:32px;height:32px;background:var(--mint);color:var(--ink);border-radius:9px;font:700 23px/1 "Segoe UI"}.sheet{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:clamp(20px,4vw,40px)}h1{font-size:26px;margin:10px 0}p{color:var(--muted);margin:12px 0 20px;white-space:pre-wrap;overflow-wrap:anywhere}small{font:600 12px/1.6 Consolas,monospace;color:var(--mint);letter-spacing:.1em}.sub{font-size:13px}button,input,textarea{font:inherit;color:inherit}button,input{padding:9px 16px;border:1px solid var(--line);border-radius:8px;background:var(--raised)}button{cursor:pointer;transition:filter .15s}button:hover{filter:brightness(1.18)}button:disabled{cursor:default;opacity:.5}button.primary{background:var(--mint);color:var(--ink);border-color:transparent;font-weight:600}input[type=password]{display:block;width:100%;background:var(--bg);margin-top:8px}input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.actions{justify-content:flex-start}.result{padding-top:12px;border-top:1px solid var(--line);font-size:14px}strong{color:var(--mint)}
+:root {
+  color-scheme: light;
+  --paper: #fffefa;
+  --panel: #f6f7f3;
+  --hover: #edf0eb;
+  --fg: #252b28;
+  --muted: #626d67;
+  --faint: #747d77;
+  --line: #e4e7e1;
+  --border: #d6dcd5;
+  --mint: #176951;
+  --active: #0f5842;
+  --soft: #e1f1e8;
+  --highlight: #53ac8752;
+  --underline: #409878;
+  --error: #ab4032;
+  --amber: #925e14;
+  --switch: #c7cec8;
+  --reading: "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
+  --gutter: clamp(20px, 2.4vw, 40px);
+  font: 14px/1.6 "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  color: var(--fg);
+  background: var(--paper);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #1d2122;
+  --panel: #232829;
+  --hover: #303738;
+  --fg: #eaebe6;
+  --muted: #adb8b1;
+  --faint: #9da8a2;
+  --line: #363d3d;
+  --border: #444d4d;
+  --mint: #92dfbd;
+  --active: #b2eccf;
+  --soft: #29483e;
+  --highlight: #5cce9e47;
+  --underline: #7ec9a9;
+  --error: #f9a596;
+  --amber: #ffce82;
+  --switch: #525f5b;
+}
+* { box-sizing: border-box }
+:where(#text, #wordList, #history, #logRows, dialog) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+[hidden], :root:not([data-theme="dark"]) .sun, [data-theme="dark"] .moon { display: none !important }
+body, h1, h2, p { margin: 0 }
+button, input, textarea, select { font: inherit; color: inherit }
+button, a, select, summary { cursor: pointer }
+button, .brand, .actions, .row, .topbar, .statusbar, .toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+button {
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--muted);
+  padding: 6px 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+button:hover:not(:disabled) { color: var(--fg); background: var(--hover) }
+button:disabled { cursor: default; opacity: .56 }
+button.primary { background: var(--mint); color: var(--paper); padding: 7px 16px; font-weight: 500 }
+button.primary:hover:not(:disabled) { background: var(--active); color: var(--paper) }
+button.icon { padding: 7px; width: 36px; height: 36px; flex: none }
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px }
+svg {
+  display: block;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+svg:not([width]) { width: 18px; height: 18px }
+a, strong { color: var(--mint); text-decoration: none }
+a:hover { text-decoration: underline }
+p { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0 18px }
+.meta, .sub, #total { color: var(--muted); font-size: 13px; font-weight: 400 }
+.actions, .row { flex-wrap: wrap }
+.row { justify-content: space-between }
+.brand { font: 600 22px/1.2 Georgia, serif; letter-spacing: -.6px; gap: 8px }
+.brand .quill { width: 30px; height: 30px; fill: var(--mint); stroke: none }
 
-.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(292px,28%);gap:18px;height:clamp(500px,calc(100dvh - 168px),980px)}
-.paper{background:var(--surface);border:1px solid var(--line);border-radius:16px;display:flex;min-width:0;min-height:0;flex-direction:column;overflow:hidden}
-.toolbar,.foot{padding:16px 22px;min-height:76px;border-bottom:1px solid var(--line)}
-.toolbar button,.toolbar label,select,.actions a{font-size:14px}
-.foot{min-height:54px;border-top:1px solid var(--line);border-bottom:none}
-.foot,.notes,#connection,#total,.toolbar label,.meta{font-size:13px;color:var(--muted)}
-#state{flex:1;min-width:130px}
-#state.error{color:var(--error)}
-.writing{position:relative;min-height:0;flex:1}
-#text,#mirror{position:absolute;inset:0;width:100%;height:100%;display:block;resize:none;background:transparent;border:none;outline:none;padding:clamp(22px,3vw,48px);font:18px/2.05 "Microsoft YaHei",sans-serif;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;overflow:auto;caret-color:var(--mint);tab-size:4}
-#mirror{color:transparent;pointer-events:none;overflow:hidden}
-#mirror mark{color:transparent;background:rgb(100 230 170 / 22%);border-radius:3px;box-shadow:0 2px var(--mint)}
-#mirror mark.focused{background:rgb(100 230 170 / 50%)}
-#mirror mark.deletion{position:relative}
-#mirror mark.deletion::after{content:"";position:absolute;left:-1px;top:0;height:1.35em;border-left:2px dashed var(--error)}
-#logs{padding:6px 10px;font-size:13px}
-#logs.alert,.blocked{color:var(--error)}
-#journal{width:min(740px,95vw);max-height:88dvh}
-#journal[open]{display:flex;flex-direction:column}
-#journal button{padding:6px 10px;font-size:13px}
-#logRows{overflow:auto;margin-top:16px;border-top:1px solid var(--line)}
-#logRows details{padding:12px 4px;border-bottom:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
-#logRows summary{cursor:pointer}
-#logRows p{margin:6px 0 12px;color:var(--fg)}
-#logRows .blocked{color:var(--error)}
-#logRows mark{color:var(--mint);background:var(--raised);padding:1px 0}
-#logRows .before mark{color:var(--error)}
-#text::placeholder{color:var(--muted)}
-#text::selection{background:var(--mint);color:var(--ink)}
-.notes{padding:16px 2px}
-select{font:inherit;background:var(--raised);border:1px solid var(--line);padding:5px;border-radius:6px;cursor:pointer}
-.toggle{cursor:pointer;position:relative;display:flex;align-items:center;gap:8px}
-.toggle input{width:100%;height:100%;position:absolute;opacity:0;cursor:pointer}
-.toggle span{background:var(--line);padding:3px;width:36px;border-radius:20px;display:block}
-.toggle span:before{content:"";display:block;width:15px;height:15px;border-radius:50%;background:var(--fg);transition:transform .16s}
-.toggle input:checked+span{background:var(--mint)}
-.toggle input:checked+span:before{transform:translateX(15px);background:var(--ink)}
-.toggle input:focus-visible+span{outline:2px solid var(--mint);outline-offset:3px}
-#history{overflow:auto;flex:1;padding:0 20px}
-.blank{text-align:center;padding-top:clamp(32px,14vh,170px)}
-.blank svg{display:block;margin:0 auto 16px;color:var(--muted)}
-.blank p{font-size:13px}
-.entry{border-bottom:1px solid var(--line);padding:16px 0}
-.entry button{font-size:13px;padding:4px 10px}
-.entry .link{background:none;border:none;padding:2px 0;color:var(--muted)}
-.entry .link:hover{color:var(--mint)}
-.entry p{font-size:14px;margin:6px 0}
-.entry del{color:var(--error)}
-@media(max-width:900px){.workspace{grid-template-columns:1fr;height:auto}.paper{height:60dvh;min-height:420px}aside.paper{height:auto;min-height:250px;max-height:50dvh}.blank{padding-top:24px}.toolbar{padding:12px}.actions{gap:8px}header{padding:14px 0}.foot{padding:12px}#text{font-size:16px}#connection{max-width:134px}.notes{gap:6px}}
+/* Keep the body scroller independent of the toolbar and status line. */
+.editor { height: 100dvh; display: flex; flex-direction: column; overflow: hidden }
+.topbar, .statusbar, .panel-title, .panel-foot { flex: none; user-select: none }
+.topbar {
+  padding: 0 var(--gutter);
+  min-height: 64px;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+}
+.topbar .actions { gap: 5px; flex-wrap: nowrap }
+#check { margin-left: 9px }
+#showHistory[aria-expanded="true"], #showHistory[aria-expanded="true"]:hover {
+  color: var(--mint);
+  background: var(--soft);
+}
+#changeCount { color: var(--mint); font-weight: 600; font-variant-numeric: tabular-nums }
+#pendingDot { font-size: 12px; color: var(--amber) }
+#logError { color: var(--error); padding: 6px var(--gutter); font-size: 13px }
+.workspace { display: flex; flex: 1; min-height: 0; position: relative }
+.writing {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  --inset: max(clamp(32px, 6vw, 80px), (100% - 38em)/2);
+  --top: clamp(36px, 9vh, 92px);
+  font: 450 18px/1.95 var(--reading);
+}
+/* Mirror and textarea must wrap every line at exactly the same position. */
+#text, #mirror {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: var(--top) var(--inset);
+  margin: 0;
+  border: 0;
+  resize: none;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  letter-spacing: .015em;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  tab-size: 4;
+  overflow: auto;
+  caret-color: var(--mint);
+}
+#text::placeholder { color: var(--faint); letter-spacing: .025em }
+#text::selection, #wordList::selection { color: var(--fg); background: var(--highlight) }
+#mirror { width: auto; color: transparent; pointer-events: none; overflow: hidden }
+#mirror mark {
+  color: transparent;
+  background: var(--highlight);
+  border-radius: 2px;
+  box-shadow: 0 1.5px var(--underline);
+}
+#mirror mark.focused { background: color-mix(in srgb, var(--underline) 50%, transparent) }
+#mirror mark.deletion { position: relative }
+#mirror mark.deletion::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 0;
+  height: 1.35em;
+  border-left: 2px dashed var(--error);
+}
+#sample {
+  position: absolute;
+  top: calc(var(--top) + 2.9em);
+  left: var(--inset);
+  padding: 0;
+  border: none;
+  color: var(--mint);
+}
+#sample, #sample:hover { background: transparent }
+#text:not(:placeholder-shown) + #sample { display: none }
+#sample:hover { text-decoration: underline; text-underline-offset: 4px }
+#sample svg { width: 16px; height: 16px }
+#sample span { font: 13px/2 "Microsoft YaHei UI", sans-serif }
+.statusbar {
+  min-height: 46px;
+  padding: 7px var(--gutter);
+  gap: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.statusbar > :not(#state) { flex: none }
+#state { flex: 1; text-align: right; overflow-wrap: anywhere }
+#state.error, .blocked, #problem { color: var(--error) }
+#count { font-variant-numeric: tabular-nums }
+#copy { padding: 4px 7px; gap: 5px; color: var(--mint) }
+#copy svg { width: 15px; height: 15px }
+#copy.copied svg:first-child, #copy:not(.copied) .done { display: none }
+#draftHint { color: var(--faint); margin-left: -8px }
+.toggle { position: relative; cursor: pointer; gap: 8px; padding: 4px 0 4px 8px; color: var(--fg) }
+.toggle input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; opacity: 0 }
+.toggle span { background: var(--switch); padding: 3px; width: 32px; border-radius: 20px }
+.toggle span::before {
+  content: "";
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--paper);
+  transition: transform .15s;
+}
+.toggle input:checked + span { background: var(--mint) }
+.toggle input:checked + span::before { transform: translateX(13px) }
+.toggle input:focus-visible + span { outline: 2px solid var(--mint); outline-offset: 3px }
 
+/* Correction history stays out of the text flow until requested. */
+#panel {
+  display: flex;
+  flex-direction: column;
+  width: clamp(294px, 26vw, 352px);
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  padding: 0 23px;
+}
+.panel-title { padding: 16px 0; border-bottom: 1px solid var(--line) }
+.panel-title h2 { font-size: 15px; font-weight: 600 }
+#total { margin-left: 6px }
+#closeHistory { margin-right: -8px }
+#history { overflow: auto; flex: 1; margin: 0 -18px; padding: 0 18px }
+.panel-foot { border-top: 1px solid var(--line); padding: 14px 0 17px }
+.panel-foot .meta { font-size: 12px; margin-top: 12px }
+#logs, .entry button:not(.link) { border-color: var(--border); background: var(--paper); font-size: 13px }
+#logs { width: 100% }
+#logs.alert { color: var(--amber) }
+.blank { text-align: center; margin: clamp(32px, 12vh, 130px) 0; color: var(--muted) }
+.blank svg { margin: 0 auto 16px }
+.blank p { font-size: 13px; margin-top: 4px }
+.entry { border-bottom: 1px solid var(--line); padding: 20px 0; overflow-wrap: anywhere }
+.entry:last-child { border-bottom: none }
+.entry.focused { background: var(--soft); box-shadow: 12px 0 var(--soft), -12px 0 var(--soft) }
+.entry b { font: 550 18px/1.6 var(--reading); color: var(--muted) }
+.entry button { font-size: 12px; padding: 4px 10px }
+.entry .link { border: none; padding: 2px 0; background: transparent }
+.entry .link:hover:not(:disabled) { background: transparent; color: var(--mint) }
+.entry p { color: var(--fg); font-size: 14px; margin: 9px 0 }
+.entry del { color: var(--error); font-weight: 400; text-decoration-thickness: 1px }
+.entry .meta { font-size: 12px }
+@media (max-width: 930px) {
+  #panel { width: 272px; padding-inline: 18px }
+  #showHistory { padding-inline: 7px }
+  .statusbar { gap: 9px }
+  #draftHint { margin-left: 0 }
+}
+@media (max-width: 760px) {
+  #panel { position: absolute; inset: 0 0 0 auto; box-shadow: -12px 0 32px #12231c0a }
+}
+@media (max-width: 700px) {
+  .topbar { min-height: 54px; padding-inline: 14px }
+  .topbar .actions { gap: 2px }
+  #check { margin-left: 3px; padding-inline: 10px }
+  .statusbar { padding-inline: 14px; gap: 6px; font-size: 12px }
+  #copy { padding-inline: 4px }
+  #pendingDot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); font-size: 0 }
+  .writing { font-size: 17px }
+}
+/* At 150% Windows scaling the minimum 640px window can be ~416 CSS px. */
+@media (max-width: 540px) {
+  .brand { font-size: 0; gap: 0 }
+  #showHistory svg, #copy span { display: none }
+  .statusbar { flex-wrap: wrap }
+  #state:not(:empty) { order: 1; flex-basis: 100%; text-align: left }
+  .toggle { margin-left: auto }
+}
 
-.paper #state.error,#problem{color:var(--error)}
-#notice{margin:0 0 12px;padding:10px 16px;border-radius:8px;background:var(--raised);color:var(--error)}
-dialog{width:min(480px,94vw);background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:24px}
-dialog::backdrop{background:rgb(0 0 0 / .64)}
-dialog h1{font-size:21px;margin:0}
-#problem:not(:empty){margin:10px 0 16px}
-#settings,#close{padding:5px 10px;font-size:14px}
-#connection[data-ready="false"]{color:var(--error)}
-@media(max-width:900px){#mirror{font-size:16px}}
-.path{padding:12px 22px 0;font-size:13px;color:var(--muted)}
-.path select{color:var(--mint);margin-left:6px}
-#words,#closeWords{padding:5px 10px;font-size:14px}
-#wordList{display:block;width:100%;resize:vertical;background:var(--bg);padding:12px;border:1px solid var(--line);border-radius:8px}
-#logRows pre{white-space:pre-wrap;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
-@media(max-width:900px){.path{padding:12px 12px 0;gap:6px}.workspace .paper:first-child{min-height:500px}}
-.review-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:12px 0 4px}
-.review-actions input{flex:1;min-width:160px;background:var(--bg);color:var(--fg);padding:6px 9px;font-size:14px}
-.review-actions .meta{flex-basis:100%}
-#reviewStatus,.review-result{color:var(--mint);font-size:14px}
-#logRows .review-result{color:var(--mint)}
-#journal .sub{margin:8px 0}
-#journal>div.row{flex-shrink:0}
+dialog {
+  width: min(480px, 94vw);
+  max-height: calc(100dvh - 40px);
+  color: var(--fg);
+  background: var(--paper);
+  padding: 24px 28px 28px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 18px 70px #121b1726;
+}
+dialog::backdrop { background: #151d1a54 }
+.dialog-title h1 { font-size: 20px; font-weight: 600 }
+.dialog-title .icon { margin-right: -8px }
+input[type=password], #wordList, select, .review-note {
+  padding: 8px 11px;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+input[type=password], #wordList { display: block; margin-top: 8px; width: 100% }
+input[type=checkbox] { accent-color: var(--mint); vertical-align: middle }
+#wordList { resize: vertical }
+#wordProblem:empty, #problem:empty { display: none }
+#problem { margin: 10px 0 16px }
+.pref-links, .prefs {
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  padding: 18px 0;
+  gap: 10px;
+}
+.pref-links { gap: 3px; padding: 12px 0 }
+.pref-links button {
+  padding: 10px 9px;
+  margin: 0 -10px;
+  color: var(--fg);
+  justify-content: flex-start;
+}
+.pref-links button::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: 0 4px 0 auto;
+  border: solid var(--faint);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+#connection { margin-left: auto; font-size: 13px; color: var(--muted) }
+#connection[data-ready=true] { color: var(--mint) }
+#settings::after { margin-left: 6px }
+.prefs label { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.prefs select { width: min(168px, 48%); font-size: 13px; padding: 7px }
+#engineHint { margin: -4px 0 5px; font-size: 12px }
+.pref-footer { margin-top: 14px; font-size: 13px }
+.pref-footer button { margin-left: -11px }
+.pref-footer a { color: var(--muted) }
+#journal { width: min(760px, 95vw); height: min(780px, 90dvh) }
+#journal[open] { display: flex; flex-direction: column }
+#journal > :not(#logRows) { flex: none }
+#journal button:not(.icon) { font-size: 13px; padding: 6px 10px }
+#journal button:not(.icon,.primary) { border-color: var(--border) }
+#journal .sub { margin: 9px 0 }
+.filters { margin-top: 7px }
+.filters .actions { margin-left: auto }
+#logRows { overflow: auto; flex: 1 0 80px; margin: 4px 0 14px; border-block: 1px solid var(--line) }
+#logRows details { padding: 14px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere }
+#logRows details:last-child { border-bottom: 0 }
+#logRows p { margin: 6px 0 12px; color: var(--fg) }
+#logRows .blocked { color: var(--error) }
+#logRows mark { color: var(--mint); background: var(--soft); padding: 1px 0 }
+#logRows .before mark { color: var(--error); background: color-mix(in srgb, var(--error) 10%, transparent) }
+#logRows pre { white-space: pre-wrap; color: var(--muted); font-size: 13px; overflow-wrap: anywhere }
+.review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin: 12px 0 4px }
+.review-note { flex: 1; min-width: 160px; padding: 6px 9px }
+.review-actions .meta { flex-basis: 100% }
+#reviewStatus, #logRows .review-result { color: var(--mint) }
+@media (max-height: 580px) {
+  dialog { padding: 16px 22px; max-height: 96dvh }
+  #journal { height: 96dvh }
+  .prefs { gap: 7px; padding: 10px 0 }
+  .pref-links { padding: 6px 0 }
+  .pref-footer { margin-top: 6px }
+}
+@media (max-height: 390px), (max-width: 540px) {
+  #journal[open] { display: block; height: auto }
+  #logRows { overflow: visible }
+  #journal .dialog-title {
+    position: sticky;
+    top: -16px;
+    background: var(--paper);
+    z-index: 1;
+  }
+}
+
+/* The separate comparison window uses the editor's typography and palette. */
+.setup { max-width: 670px; margin: auto; padding: 24px 32px 44px }
+.setup header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 36px }
+.setup small { color: var(--mint); font: 600 12px/1.6 Consolas, monospace; letter-spacing: .1em }
+.setup h1 { font: 700 26px/1.5 var(--reading); margin-top: 8px }
+.setup .actions { margin-block: 18px }
+.setup .actions button:not(.primary) { border-color: var(--border) }
+.result { padding-top: 14px; border-top: 1px solid var(--line) }

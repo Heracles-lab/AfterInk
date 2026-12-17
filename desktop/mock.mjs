@@ -11,6 +11,6 @@ globalThis.fetch=async(url,options)=>{
   }
   const {target}=JSON.parse(body.messages[1].content);
   if(target.includes('慢请求'))await new Promise(resolve=>setTimeout(resolve,550));
-  const text=target.includes('拦截')?'模型增加的无关文字'+target:target.replace('内热','内容').replace('好吗。','好吗？');
+  const text=target.includes('拦截')?'模型增加的无关文字'+target:target.replace('内热','内容').replace('好吗。','好吗？').replace('重复复输入','重复输入');
   return Response.json({model:body.model,choices:[{finish_reason:'stop',message:{content:JSON.stringify({text})}}]});
 };

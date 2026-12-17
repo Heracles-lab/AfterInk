@@ -1,12 +1,12 @@
 import {DatabaseSync} from 'node:sqlite';
-import {createInterface} from 'node:readline';
+import {listen} from './rpc.mjs';
 import {join,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {runCheck} from '../service.mjs';
 
 const home=process.argv[2];
 const folder=pathToFileURL(home+sep);
-let db,session;
+let db;
 function history({op,row,blocked=false,pendingOnly=false,offset=0,limit=50,decision,note}){
   if(!db){
     const next=new DatabaseSync(join(home,'history.sqlite'));
@@ -63,33 +63,4 @@ function history({op,row,blocked=false,pendingOnly=false,offset=0,limit=50,decis
   const rows=db.prepare('SELECT id,payload FROM checks'+where+' ORDER BY id DESC LIMIT ? OFFSET ?').all(limit,offset);
   return {...counts,rows:rows.map(r=>({...JSON.parse(r.payload),id:r.id}))};
 }
-const active=new Map();
-setInterval(()=>{if(session && Date.now()-session.last>3600000)session=null},60000).unref();
-async function handle({id,path,data}){
-  if(path==='cancel'){active.get(id)?.abort();return}
-  const controller=new AbortController();
-  active.set(id,controller);
-  const send=(body,status=200)=>{
-    if(!controller.signal.aborted)process.stdout.write(JSON.stringify({id,body,status})+'\n');
-  };
-  try{
-    if(path==='history')return send(history(data));
-    if(path==='login'){
-      if(typeof data.key!=='string'||!/^\S{8,256}$/.test(data.key))return send({error:'请检查密钥格式'},400);
-      session={key:data.key,last:Date.now()};
-      return send({ok:true});
-    }
-    if(path==='logout'){session=null;return send({ok:true})}
-    if(path==='status')return send({ready:!!session});
-    if(!session)return send({error:'请先连接 API'},401);
-    session.last=Date.now();
-    await runCheck('/'+path,data,session,controller.signal,send,folder);
-  }catch{
-    send({error:path==='history'?'无法读写检查日志，请检查本机存储权限和剩余空间。':'本机服务异常'},500);
-  }finally{active.delete(id)}
-}
-const input=createInterface({input:process.stdin,crlfDelay:Infinity});
-input.on('line',line=>{
-  try{void handle(JSON.parse(line))}catch{}
-});
-input.on('close',()=>{db?.close();process.exit(0)});
+listen((...args)=>runCheck(...args,folder),history,()=>db?.close());
