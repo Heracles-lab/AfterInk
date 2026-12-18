@@ -61,12 +61,23 @@
     </section>
     <form id="settings">
       <div class="setting"><strong>自动纠错</strong><span id="state" role="status">正在打开…</span></div>
-      <p>停笔后检查前文，保留光标前 30 字。正文片段和上下文会发送至 DeepSeek，使用你的 API 额度。</p>
+      <div class="ranges">
+        <label>每段目标字数<input id="size" type="number" min="1" max="160" step="1" required value="30"></label>
+        <label>光标前保留字数<input id="gap" type="number" min="1" max="160" step="1" required value="30"></label>
+      </div>
+      <p id="rangeHint"></p>
       <label for="secret">DeepSeek API 密钥</label>
       <input id="secret" type="password" autocomplete="off" placeholder="sk-…" spellcheck="false">
+      <div class="key-options">
+        <label><input id="remember" type="checkbox"> 在此设备上记住密钥</label>
+        <button id="forget" type="button" hidden>删除已存密钥</button>
+      </div>
+      <p id="keyHint"></p>
+      <p>开启后将正文片段和上下文发送至 DeepSeek，按 API 用量计费。</p>
       <p id="error" role="alert"></p>
       <div class="buttons">
         <button id="disable" type="button" hidden>关闭纠错</button>
+        <button id="applySettings" type="submit">保存设置</button>
         <button id="enable" class="primary" type="submit">开启纠错</button>
       </div>
     </form>

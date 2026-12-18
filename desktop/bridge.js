@@ -21,7 +21,7 @@
     if(signal?.aborted)return cancel();
     signal?.addEventListener('abort',cancel);
     requests.set(id,{finish,resolve,reject});
-    try{pipe.postMessage(JSON.stringify({id,path,data}))}
+    try{pipe.postMessage((path==='writerKey'?'key:':'')+JSON.stringify({id,path,data}))}
     catch(error){finish();reject(error)}
   });
 })();

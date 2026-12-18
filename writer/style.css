@@ -6,6 +6,16 @@
   --accent:#187957; --tint:#d6f6e7; --rule:#e7eae8; --alert:#b04835;
   background:var(--paper);
 }
+#connection .ranges {display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+#connection .ranges input {font-size:14px;font-weight:400;padding:7px 10px}
+#rangeHint {margin-top:6px}
+.key-options,.key-options label {display:flex;align-items:center;gap:6px}
+.key-options {justify-content:space-between;margin:9px 0 3px;min-height:24px}
+.key-options label {font-weight:400;cursor:pointer}
+.key-options input {width:auto;margin:0;accent-color:var(--accent)}
+#forget {font-size:12px;color:var(--alert);padding:4px 6px}
+#keyHint {margin-bottom:4px}
+#connection button:disabled {opacity:.6;cursor:default}
 :root.dark {
   color-scheme:dark;
   --paper:#1a1a1a; --text:#e6e6e6; --soft:#2c302f; --muted:#a3aaa7;

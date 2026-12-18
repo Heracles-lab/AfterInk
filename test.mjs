@@ -17,6 +17,13 @@ const rows=cases.map(([target,right='',expected=target])=>{
   const changes=edit?[edit]:[];
   return {target,right,expected,actual:replace(target,changes),changes};
 });
+test('自动初查和光标保护距离分别配置，每三段复查最多 160 字',()=>{
+  const text='文'.repeat(400);
+  assert.equal(windowFor(text,0,23,8,null,[],16),null);
+  assert.equal(windowFor(text,0,24,8,null,[],16).target.length,16);
+  assert.equal(reviewFor(text,200,208,8,3,[],16).target.length,48);
+  assert.equal(reviewFor(text,200,208,8,3,[],80).target.length,160);
+});
 test('回放服务接口，验证只发送局部文本，拒绝增删',async t=>{
  let row;
  t.mock.method(globalThis,'fetch',async(url,options)=>{

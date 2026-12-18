@@ -1,11 +1,11 @@
 import {windowFor,reviewFor,remap,withPreference,relocate} from '../engine.mjs';
 import {project,commit} from './document.mjs';
 
-const gap=30,every=3,idle=800;
+const every=3,idle=800;
 
 // Only one in-flight request. Results received during typing stay queued until
 // the next pause, and are rechecked against the current document and caret.
-export function checker({request,status,count,failed}){
+export function checker({request,status,count,failed,size=30,gap=30}){
   let view,snapshot,cursor=0,passes=0,timer,pending,enabled=false;
   let composing=false,applying=false,paused=false,lastInput=0;
 
@@ -71,8 +71,9 @@ export function checker({request,status,count,failed}){
       const {text}=snapshot;
       const caret=snapshot.offset(view.state.selection.from);
       const review=passes>=every;
-      const input=review?reviewFor(text,cursor,caret,gap,every):windowFor(text,cursor,caret,gap);
+      const input=review?reviewFor(text,cursor,caret,gap,every,[],size):windowFor(text,cursor,caret,gap,null,[],size);
       if(!input){
+        if(review){passes=0;schedule();return}
         status('idle',text.trim()&&cursor===0?'自动纠错 · 等待更多后文':undefined);
         return;
       }
@@ -107,8 +108,12 @@ export function checker({request,status,count,failed}){
       editor.dom.addEventListener('beforeinput',()=>{lastInput=performance.now();schedule()},true);
     },
     pause(value){paused=value;schedule()},
-    enable(value){
+    enable(value,options){
       cancel();
+      if(options&&(size!==options.size||gap!==options.gap)){
+        ({size,gap}=options);
+        passes=0;
+      }
       enabled=value;
       status(value?'idle':'off');
       schedule();

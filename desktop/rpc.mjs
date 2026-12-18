@@ -3,7 +3,7 @@ import {createInterface} from 'node:readline';
 export function listen(check,history,close){
   let session;
   const active=new Map();
-  setInterval(()=>{if(session && Date.now()-session.last>3600000)session=null},60000).unref();
+  setInterval(()=>{if(session && !session.remembered && Date.now()-session.last>3600000)session=null},60000).unref();
   async function handle({id,path,data}){
     if(path==='cancel'){active.get(id)?.abort();return}
     const controller=new AbortController();
@@ -15,7 +15,7 @@ export function listen(check,history,close){
       if(history&&path==='history')return send(history(data));
       if(path==='login'){
         if(typeof data.key!=='string'||!/^\S{8,256}$/.test(data.key))return send({error:'请检查密钥格式'},400);
-        session={key:data.key,last:Date.now()};
+        session={key:data.key,last:Date.now(),remembered:!history&&data.remembered===true};
         return send({ok:true});
       }
       if(path==='logout'){session=null;return send({ok:true})}

@@ -55,7 +55,7 @@ $bmp.Dispose()
 $csc="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $common=@('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',"/win32icon:$icon",'/r:System.Windows.Forms.dll','/r:System.Drawing.dll')
 if (!$Lab) { $common+='/define:WRITER' }
-& $csc @common "/out:$stage\Editor.exe" "/r:$stage\Microsoft.Web.WebView2.Core.dll" "/r:$stage\Microsoft.Web.WebView2.WinForms.dll" /r:System.Web.Extensions.dll /r:Microsoft.VisualBasic.dll desktop\Host.cs desktop\WriterFiles.cs desktop\TreeCommands.cs desktop\WordExport.cs
+& $csc @common "/out:$stage\Editor.exe" "/r:$stage\Microsoft.Web.WebView2.Core.dll" "/r:$stage\Microsoft.Web.WebView2.WinForms.dll" /r:System.Security.dll /r:System.Web.Extensions.dll /r:Microsoft.VisualBasic.dll desktop\Host.cs desktop\WriterKey.cs desktop\WriterFiles.cs desktop\TreeCommands.cs desktop\WordExport.cs
 if($LASTEXITCODE){throw 'Editor build failed'}
 $zip=Join-Path $build 'app.zip'
 if ($Lab) { $zip=Join-Path $build 'lab.zip' }

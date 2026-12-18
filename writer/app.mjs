@@ -9,6 +9,17 @@ const $=id=>document.getElementById(id);
 const host=window.chrome.webview;
 const dialog=$('connection'),secret=$('secret');
 let active,connected=false,enabled=false,busy=false,noticeTimer;
+const rangeKey='afterink.writer.range';
+const validSize=n=>Number.isInteger(n)&&n>=1&&n<=160;
+function loadRanges(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(rangeKey));
+    if(validSize(saved?.size)&&validSize(saved?.gap))return saved;
+  }catch{}
+  return {size:30,gap:30};
+}
+let ranges=loadRanges(),hasSavedKey=false,configuring=false;
+const credential=(op,options={})=>window.desktopPost('writerKey',{op,...options});
 const names={off:'未开启',checking:'正在纠错…',idle:'已开启'};
 
 function notify(message){
@@ -52,6 +63,7 @@ async function mount(path=null,markdown=''){
   $('paper').append(root);
   const draft={path,dirty:false};
   const proof=checker({
+    ...ranges,
     request:(input,signal)=>window.desktopPost('check',input,signal),
     status:(...args)=>{if(active===draft)status(...args)},
     count:n=>{
@@ -191,45 +203,109 @@ const actions={
 for(const [id,action] of Object.entries(actions)){
   $(id).onclick=()=>{if(dialog.open)dialog.close();action()};
 }
+function rangeHint(){
+  const size=$('size').valueAsNumber,gap=$('gap').valueAsNumber;
+  $('rangeHint').textContent=validSize(size)&&validSize(gap)?
+    '停笔后按词句边界分段，保留最后 '+gap+' 字。每 3 段复查约 '+Math.min(160,size*3)+' 字。':
+    '请填写 1 至 160 之间的整数。';
+}
+$('size').oninput=$('gap').oninput=rangeHint;
+function keyHint(){
+  $('keyHint').textContent=$('remember').checked?
+    '密钥由当前 Windows 账户加密保存，下次开启时可直接使用。':
+    hasSavedKey?'保存后会删除本机密钥，仅在本次会话中使用。':'密钥仅在本次会话中使用。';
+}
+$('remember').onchange=keyHint;
+function keyFields(){
+  $('remember').checked=hasSavedKey;
+  $('forget').hidden=!hasSavedKey;
+  $('disable').hidden=!enabled;
+  $('applySettings').hidden=enabled;
+  $('enable').textContent=enabled?'保存设置':'开启纠错';
+  secret.placeholder=hasSavedKey?'已加密保存，留空沿用或输入新密钥':connected?'留空沿用本次会话的密钥':'sk-…';
+  keyHint();
+}
 $('access').onclick=async()=>{
-  if(busy)return;
-  if(connected){
-    try{connected=(await window.desktopPost('status')).ready}catch{connected=false}
-  }
-  if(!connected&&enabled){
-    enabled=false;
-    active.proof.enable(false);
-  }
-  $('disable').hidden=!connected;
-  $('enable').textContent=connected?'继续纠错':'开启纠错';
-  secret.placeholder=connected?'留空继续使用当前密钥':'sk-…  仅在本次会话中使用';
+  if(busy||configuring||!active||dialog.open)return;
+  $('size').value=ranges.size;
+  $('gap').value=ranges.gap;
+  rangeHint();
   $('error').textContent='';
+  setConfiguring(true);
   dialog.showModal();
   pause();
+  try{
+    const [session,storage]=await Promise.all([window.desktopPost('status'),credential('status')]);
+    connected=session.ready;
+    hasSavedKey=storage.saved;
+    if(!connected&&enabled){
+      enabled=false;
+      active.proof.enable(false);
+    }
+    keyFields();
+  }catch(error){$('error').textContent=error.message}
+  finally{setConfiguring(false)}
 };
+function setConfiguring(value){
+  configuring=value;
+  for(const el of dialog.querySelectorAll('button,input'))el.disabled=value;
+}
+dialog.oncancel=e=>{if(configuring)e.preventDefault()};
 $('dismiss').onclick=()=>dialog.close();
 dialog.onclose=()=>{
   secret.value='';
   pause();
   if(!busy)active.view.focus();
 };
-$('disable').onclick=async()=>{
-  enabled=connected=false;
-  active.proof.enable(false);
-  await window.desktopPost('logout').catch(()=>{});
-  dialog.close();
-};
+async function disconnect(forget){
+  if(configuring)return;
+  setConfiguring(true);
+  try{
+    if(forget)await credential('forget');
+    else await window.desktopPost('logout');
+    enabled=connected=false;
+    active.proof.enable(false);
+    if(forget){
+      hasSavedKey=false;
+      secret.value='';
+      $('error').textContent='';
+      keyFields();
+      $('keyHint').textContent='已删除本机密钥并关闭纠错。';
+    }else{
+      dialog.close();
+      notify(hasSavedKey?'已关闭纠错，密钥仍保存在本机':'已关闭纠错');
+    }
+  }catch(error){$('error').textContent=error.message}
+  finally{setConfiguring(false)}
+}
+$('disable').onclick=()=>disconnect(false);
+$('forget').onclick=()=>disconnect(true);
 $('settings').onsubmit=async e=>{
   e.preventDefault();
-  const key=secret.value.trim();
-  if(!connected&&!key){$('error').textContent='请输入自己的 DeepSeek API 密钥';secret.focus();return}
+  if(configuring)return;
+  const next={size:$('size').valueAsNumber,gap:$('gap').valueAsNumber};
+  const key=secret.value.trim(),remember=$('remember').checked;
+  const activate=enabled||e.submitter!==$('applySettings');
+  if(!validSize(next.size)||!validSize(next.gap)){$('error').textContent='字数须为 1 至 160 之间的整数';return}
+  if(!key&&!hasSavedKey&&(remember||activate&&!connected)){
+    $('error').textContent=remember?'请输入需要保存的密钥':'请输入自己的 DeepSeek API 密钥';
+    secret.focus();return;
+  }
+  setConfiguring(true);
   try{
-    if(key)await window.desktopPost('login',{key});
-    connected=enabled=true;
-    active.proof.enable(true);
+    if(key||hasSavedKey&&(!remember||activate&&!connected)){
+      await credential('login',{key,remember});
+      connected=true;
+      hasSavedKey=remember;
+    }
+    localStorage.setItem(rangeKey,JSON.stringify(next));
+    ranges=next;
+    enabled=activate;
+    active.proof.enable(enabled,ranges);
     dialog.close();
-    notify('已开启自动纠错');
-  }catch(error){$('error').textContent=error.message;secret.focus()}
+    notify((enabled?'已开启自动纠错':'已保存设置')+(hasSavedKey?' · 密钥已加密保存':''));
+  }catch(error){$('error').textContent=error.message}
+  finally{setConfiguring(false)}
 };
 document.addEventListener('keydown',event=>{
   if(!event.ctrlKey||event.altKey||event.isComposing||busy||!active)return;

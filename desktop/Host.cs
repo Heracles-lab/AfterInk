@@ -163,6 +163,10 @@ partial class Editor : Form {
             string json = e.TryGetWebMessageAsString();
             if (json==null) return;
 #if WRITER
+            if (json.StartsWith("key:",StringComparison.Ordinal)) {
+                json=WriterKey(core,json.Substring(4));
+                if(json==null)return;
+            }
             if (json=="theme:dark" || json=="theme:light") {
                 SyncTheme(json=="theme:dark");
                 return;

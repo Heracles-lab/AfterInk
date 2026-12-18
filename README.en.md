@@ -12,7 +12,7 @@ AfterInk checks text inside its own editor. The interface is in Simplified Chine
 
 [Download AfterInk.exe for Windows x64](https://github.com/Heracles-lab/AfterInk/releases/latest/download/AfterInk.exe) · [Release notes and SHA-256 checksum](https://github.com/Heracles-lab/AfterInk/releases/latest)
 
-**v0.2.0 ships the writing edition.** Open the downloaded app to edit Markdown, manage files and export Word documents offline. To enable automatic proofreading, click the gear in the lower right and enter your own DeepSeek API key.
+**v0.2.1 is the writing edition.** Open the downloaded app to edit Markdown, manage files and export Word documents offline. To enable automatic proofreading, click the gear in the lower right and enter your own DeepSeek API key.
 
 For full-document checks, manual approval or check history, download [v0.1.0](https://github.com/Heracles-lab/AfterInk/releases/tag/v0.1.0) or build the lab edition from source. Both editions bundle Node.js and require the Microsoft Edge WebView2 Runtime.
 
@@ -38,8 +38,8 @@ The single-column editor uses [Milkdown Crepe](https://github.com/Milkdown/milkd
    - Right-click a row or blank area for file actions. With tree focus, Insert creates a document, Ctrl+Shift+N creates a folder, F2 renames, and Ctrl+X then Ctrl+V moves an item to another folder. Name conflicts cancel the operation.
    - Delete requests a move to the Recycle Bin. Folder operations affect all contents, including files hidden from the tree. Check any recycling warnings from Windows.
    - Changes to file names and folders refresh the tree automatically. Manual refresh remains available when monitoring is unavailable. External edits never replace the open text automatically.
-2. The word count and settings gear float in the lower right. Click the gear or press Ctrl+, for file actions, appearance and automatic proofreading. Enter a session-only DeepSeek key to enable checking. You can write offline with checking off.
-3. After about 0.8 seconds of inactivity, the fast checker reviews earlier text. It reserves 30 characters before the caret for context, so short drafts and the end of the document may remain unchecked. It reviews every three segments and allows up to two insertions and deletions combined per segment.
+2. The word count and settings gear float in the lower right. Click the gear or press Ctrl+, for file actions, appearance and automatic proofreading. Use **保存设置** to save without enabling checks. Select **在此设备上记住密钥** to save the key with Windows DPAPI for the current user in `%LOCALAPPDATA%\AfterInk\Writer\data\deepseek.dpapi`. After a restart, click **开启纠错** to reuse it. Disabling checks keeps the saved key. **删除已存密钥** removes it. Otherwise keys last only for the current session.
+3. Set the target segment size and the protected distance before the caret independently from 1 to 160 characters. Both default to 30. After about 0.8 seconds of inactivity, the checker finds nearby word and clause boundaries. The protected tail may remain unchecked. Every three segments it reviews up to three times the target size, capped at 160 characters. Each segment allows up to two insertions and deletions combined.
 4. Hover over a green correction or deletion marker to see the original text. Ctrl+click restores that edit. Ctrl+Z undoes the last action.
 5. Ctrl+N creates a draft, Ctrl+O opens a document, Ctrl+S saves the current file and Ctrl+Shift+S saves a copy. Highlights stay out of the file. Switching prompts for unsaved changes and starts a separate undo history.
 6. DeepSeek receives text segments with context, potentially a whole short draft. Code blocks, inline code and links are excluded. Changes across formatting boundaries are skipped. The writing edition keeps no check log and uses a separate profile for its theme.

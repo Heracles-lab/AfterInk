@@ -195,10 +195,11 @@ export function safeRight(text,start,size,dict){
   const end=boundaries(text,start,hi,dict).at(-1)??start;
   return text.slice(start,end);
 }
-export function windowFor(text,start,caret,gap,limit,dictionary=[]){
+export function windowFor(text,start,caret,gap,limit,dictionary=[],size=unitSize){
   const end=gap?caret-preceding(text,caret,gap).length:limit;
   if(end<=start)return null;
-  const cap=gap?unitSize:120;
+  const cap=gap?size:120;
+  const extended=gap?Math.min(160,cap+Math.ceil(cap/3)):cap;
   const preferred=start+following(text,start,cap).length;
   const hi=Math.min(end,preferred);
   let stop;
@@ -211,7 +212,7 @@ export function windowFor(text,start,caret,gap,limit,dictionary=[]){
     const best=cuts.filter(p=>Array.from(text.slice(start,p)).length>=min);
     const sentence=p=>/[。！？；\n!?]/.test(text[p-1]);
     const clause=p=>/[，,：:]/.test(text[p-1]);
-    const nextPause=gap&&end>hi?boundaries(text,hi+1,Math.min(end,start+following(text,start,40).length),dictionary).find(sentence):null;
+    const nextPause=gap&&end>hi?boundaries(text,hi+1,Math.min(end,start+following(text,start,extended).length),dictionary).find(sentence):null;
     stop=gap&&!enough?cuts.findLast(sentence):
       best.findLast(sentence)??nextPause??best.findLast(clause)??cuts.at(-1);
     if(!stop&&enough){
@@ -227,13 +228,13 @@ export function windowFor(text,start,caret,gap,limit,dictionary=[]){
   }
   if(!stop||stop<=start||stop>end)return null;
   while(stop<end&&/[。！？；\n!?」』”]/.test(text[stop])&&stop-start<160&&
-    Array.from(text.slice(start,stop)).length<(gap?40:120))stop++;
+    Array.from(text.slice(start,stop)).length<extended)stop++;
   return {left:safeLeft(text,start,60,dictionary),target:text.slice(start,stop),
     right:safeRight(text,stop,Math.max(gap,40),dictionary)};
 }
-export function reviewFor(text,end,caret,gap,every,dictionary=[]){
+export function reviewFor(text,end,caret,gap,every,dictionary=[],size=unitSize){
   if(![2,3].includes(every)||end<=0||caret-preceding(text,caret,gap).length<end)return null;
-  const target=safeLeft(text,end,every*unitSize,dictionary);
+  const target=safeLeft(text,end,Math.min(160,every*size),dictionary);
   if(!target)return null;
   const start=end-target.length;
   return {left:safeLeft(text,start,120,dictionary),target,right:safeRight(text,end,120,dictionary)};
